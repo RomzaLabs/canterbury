@@ -1,1 +1,13 @@
 @import "tailwindcss";
+
+/*
+ * Pur N' Kleen gold over the EVA-UI "original" theme. The body prefix only
+ * raises specificity, so these win whichever stylesheet loads last.
+ */
+body .eu-shell {
+  --eu-accent: #fbbd08;
+  --eu-border: rgba(251, 189, 8, 0.5);
+  --eu-border-soft: rgba(251, 189, 8, 0.24);
+  --eu-glow: 0 0 12px rgba(251, 189, 8, 0.42);
+  --sy-frame: #fbbd08;
+}
