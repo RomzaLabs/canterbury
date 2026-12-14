@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-ARG NODE_VERSION=24.14.0
+ARG NODE_VERSION=26.15.0
 ARG LITESTREAM_VERSION=0.5.20
 
 FROM litestream/litestream:${LITESTREAM_VERSION} AS litestream

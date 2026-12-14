@@ -14,7 +14,7 @@ This repo is the rebuild of purnkleen.com. One TypeScript app holds the website,
 
 ## Local setup
 
-You need Node 24.14 (`nvm use` reads `.nvmrc`) and pnpm 12.
+You need Node 26.15 (`nvm use` reads `.nvmrc`) and pnpm 12.
 
 ```sh
 pnpm install
