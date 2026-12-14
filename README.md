@@ -115,7 +115,7 @@ curl -i https://purnkleen.fly.dev/healthz
 fly secrets list                         # names only, never values
 ```
 
-The machine stops after a few minutes without traffic and starts again on the next request, which takes a second or two.
+The machine stops after a few minutes without traffic and starts again on the next request. That first request waits for the machine to boot, about 8 seconds when measured; requests after it are fast.
 
 ## Backups and restore
 
