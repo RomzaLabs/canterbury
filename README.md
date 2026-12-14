@@ -136,8 +136,11 @@ fly machine list                   # note the machine ID
 fly machine destroy <machine-id> --force
 fly volumes list                   # note the volume ID
 fly volumes destroy <volume-id>
-fly deploy --ha=false              # new machine, new volume, restore on boot
+fly volumes create data --region iad --size 1
+fly deploy --ha=false              # new machine on the new volume, restore on boot
 ```
+
+Only the first deploy of a new app creates the volume for you. After that, `fly deploy` refuses to create a machine until an unattached `data` volume exists, which is why the `fly volumes create` step is needed here.
 
 Then confirm the data is back:
 
