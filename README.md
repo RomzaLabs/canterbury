@@ -1,2 +1,163 @@
 # canterbury
+
 Pur N' Kleen: a worker-owned Star Citizen hauling co-op.
+
+This repo is the rebuild of purnkleen.com. One TypeScript app holds the website, the Discord bot endpoint and the logic they share.
+
+## Stack
+
+- Next.js (App Router) with TypeScript in strict mode and Tailwind
+- [EVA-UI](https://www.ff.bio/r/eva-ui.json) for the look, installed with the shadcn CLI into `src/components/evangelion`
+- Drizzle ORM on SQLite in WAL mode
+- Litestream backing the database up to a Tigris bucket
+- Fly.io for hosting, one machine that stops when idle
+
+## Local setup
+
+You need Node 26.15 (`nvm use` reads `.nvmrc`) and pnpm 12.
+
+```sh
+pnpm install
+cp .env.example .env
+pnpm db:migrate
+pnpm dev
+```
+
+Open http://localhost:3000. Health check: http://localhost:3000/healthz.
+
+The database is a file at `DATABASE_PATH` (`./data/canterbury.db` by default). Database files are git-ignored; never commit `*.db`, `*.db-shm` or `*.db-wal`.
+
+## Scripts
+
+| Script              | What it does                                     |
+| ------------------- | ------------------------------------------------ |
+| `pnpm dev`          | Starts the dev server                            |
+| `pnpm build`        | Builds for production into `.next/standalone`    |
+| `pnpm start`        | Serves the production build                      |
+| `pnpm lint`         | Runs ESLint                                      |
+| `pnpm format`       | Formats every file with Prettier                 |
+| `pnpm format:check` | Fails if a file is not formatted                 |
+| `pnpm typecheck`    | Generates route types, then runs `tsc`           |
+| `pnpm test`         | Runs the Vitest suite once                       |
+| `pnpm db:generate`  | Writes a migration from changes to the schema    |
+| `pnpm db:migrate`   | Applies pending migrations to the local database |
+| `pnpm db:studio`    | Opens Drizzle Studio on the local database       |
+
+CI runs `lint`, `format:check`, `typecheck`, `test` and `build` on every pull request.
+
+## Layout
+
+| Path                        | Holds                                                    |
+| --------------------------- | -------------------------------------------------------- |
+| `src/app`                   | Pages and route handlers                                 |
+| `src/core`                  | Logic shared by the website and the Discord bot          |
+| `src/db`                    | Schema, connection and the migration runner              |
+| `src/components/evangelion` | EVA-UI, kept exactly as the shadcn CLI installed it      |
+| `drizzle`                   | Generated SQL migrations                                 |
+| `scripts/start.sh`          | Container entrypoint: restore, then run under Litestream |
+
+## Changing the schema
+
+1. Edit `src/db/schema.ts`.
+2. Run `pnpm db:generate --name what_changed` and commit the new files in `drizzle/`.
+3. Run `pnpm db:migrate` to apply it locally.
+
+In production the server applies pending migrations as it starts, so a deploy is all it takes.
+
+## Environment variables
+
+`.env.example` lists every variable. Locally only `DATABASE_PATH` is needed.
+
+| Variable                | Where it is set    | Purpose                               |
+| ----------------------- | ------------------ | ------------------------------------- |
+| `DATABASE_PATH`         | `.env`, `fly.toml` | Path to the SQLite file               |
+| `BUCKET_NAME`           | Fly secret         | Tigris bucket that holds the backups  |
+| `AWS_ACCESS_KEY_ID`     | Fly secret         | Tigris access key                     |
+| `AWS_SECRET_ACCESS_KEY` | Fly secret         | Tigris secret key                     |
+| `AWS_ENDPOINT_URL_S3`   | Fly secret         | Tigris endpoint                       |
+| `AWS_REGION`            | Fly secret         | Always `auto` for Tigris              |
+| `LITESTREAM_DISABLED`   | Local Docker only  | `true` runs the image without backups |
+
+Secrets live in Fly, never in this repo or in `fly.toml`.
+
+## Deploying to Fly.io
+
+Install [flyctl](https://fly.io/docs/flyctl/install/) and run `fly auth login`.
+
+### First deploy
+
+```sh
+# 1. Create the app. The name must match `app` in fly.toml.
+fly apps create purnkleen
+
+# 2. Create the Tigris bucket. This sets the five backup secrets on the app.
+#    It also prints the credentials once; you do not need to save them.
+fly storage create --app purnkleen
+
+# 3. Build and deploy. This also creates the 1 GB volume for the database.
+fly deploy --ha=false
+```
+
+`--ha=false` keeps it to one machine. SQLite lives on that machine's volume, so there must only ever be one.
+
+### Every deploy after that
+
+```sh
+fly deploy
+```
+
+Useful checks:
+
+```sh
+fly status                               # machine state and health check
+fly logs                                 # server and Litestream output
+curl -i https://purnkleen.fly.dev/healthz
+fly secrets list                         # names only, never values
+```
+
+The machine stops after a few minutes without traffic and starts again on the next request. That first request waits for the machine to boot, about 8 seconds when measured; requests after it are fast.
+
+## Backups and restore
+
+Litestream runs alongside the server in the same container and streams every change to the Tigris bucket, about once a second. Snapshots are kept for 24 hours.
+
+### Automatic restore
+
+When the container starts and finds no database on the volume, it restores the latest backup before the server comes up. A new or replaced volume needs nothing from you.
+
+If the restore fails for any reason other than "there is no backup yet", the container stops instead of starting empty. Check `fly logs`.
+
+### Rebuilding the volume from the backup
+
+Use this when the volume is lost or the database on it is damaged.
+
+```sh
+fly machine list                   # note the machine ID
+fly machine destroy <machine-id> --force
+fly volumes list                   # note the volume ID
+fly volumes destroy <volume-id>
+fly volumes create data --region iad --size 1
+fly deploy --ha=false              # new machine on the new volume, restore on boot
+```
+
+Only the first deploy of a new app creates the volume for you. After that, `fly deploy` refuses to create a machine until an unattached `data` volume exists, which is why the `fly volumes create` step is needed here.
+
+Then confirm the data is back:
+
+```sh
+fly ssh console -C 'sqlite3 /data/canterbury.db "select count(*) from meta"'
+```
+
+### Looking at a backup without touching production
+
+Restore into a scratch file on the machine and query that. Add `-timestamp 2026-12-14T15:00:00Z` to go back to an earlier moment within the retention window.
+
+```sh
+fly ssh console
+litestream restore -o /tmp/restored.db /data/canterbury.db
+sqlite3 /tmp/restored.db
+```
+
+## Contributing
+
+See [CONTRIBUTING](.github/CONTRIBUTING.md) and [SUPPORT](.github/SUPPORT.md).

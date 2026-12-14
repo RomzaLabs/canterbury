@@ -1,0 +1,16 @@
+# Continuous backup of the SQLite database to the Tigris bucket.
+#
+# Every value comes from the environment: DATABASE_PATH from fly.toml, the rest
+# from the secrets `fly storage create` sets on the app. The access key pair
+# (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY) is read from the environment by
+# Litestream itself, so it is not named here.
+dbs:
+  - path: ${DATABASE_PATH}
+    replica:
+      type: s3
+      bucket: ${BUCKET_NAME}
+      path: canterbury
+      # Must be set here: Litestream only applies its Tigris settings when it
+      # sees the endpoint in its own config.
+      endpoint: ${AWS_ENDPOINT_URL_S3}
+      region: auto

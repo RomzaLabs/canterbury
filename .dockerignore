@@ -1,0 +1,19 @@
+.git
+.github
+.next
+node_modules
+coverage
+
+# Never bake local settings or data into the image
+.env
+.env.*
+!.env.example
+data
+*.db
+*.db-shm
+*.db-wal
+
+Dockerfile
+.dockerignore
+fly.toml
+README.md
