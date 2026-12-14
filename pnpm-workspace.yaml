@@ -1,3 +1,9 @@
+onlyBuiltDependencies:
+  - esbuild
+
+# better-sqlite3 ships prebuilt binaries inside the package, so its node-gyp
+# fallback (which needs Python and a compiler) never has to run.
 ignoredBuiltDependencies:
+  - better-sqlite3
   - sharp
   - unrs-resolver

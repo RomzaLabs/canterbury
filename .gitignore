@@ -34,6 +34,13 @@ yarn-error.log*
 .env*.local
 .env
 
+# sqlite databases
+*.db
+*.db-shm
+*.db-wal
+/data/*
+!/data/.gitkeep
+
 # vercel
 .vercel
 
