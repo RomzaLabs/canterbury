@@ -11,8 +11,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 # Installs every dependency and builds the standalone server.
 FROM base AS build
-RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# Installs the pnpm version that package.json names in packageManager.
+RUN npm install -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
 COPY . .
