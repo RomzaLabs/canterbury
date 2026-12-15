@@ -1,5 +1,7 @@
 # canterbury
 
+Version 0.2.0
+
 Pur N' Kleen: a worker-owned Star Citizen hauling co-op.
 
 This repo is the rebuild of purnkleen.com. One TypeScript app holds the website, the Discord bot endpoint and the logic they share.
@@ -47,14 +49,16 @@ CI runs `lint`, `format:check`, `typecheck`, `test` and `build` on every pull re
 
 ## Layout
 
-| Path                        | Holds                                                    |
-| --------------------------- | -------------------------------------------------------- |
-| `src/app`                   | Pages and route handlers                                 |
-| `src/core`                  | Logic shared by the website and the Discord bot          |
-| `src/db`                    | Schema, connection and the migration runner              |
-| `src/components/evangelion` | EVA-UI, kept exactly as the shadcn CLI installed it      |
-| `drizzle`                   | Generated SQL migrations                                 |
-| `scripts/start.sh`          | Container entrypoint: restore, then run under Litestream |
+| Path                        | Holds                                                                      |
+| --------------------------- | -------------------------------------------------------------------------- |
+| `src/app`                   | Pages and route handlers                                                   |
+| `src/app/content.ts`        | Every word and link on the front page                                      |
+| `src/core`                  | Logic shared by the website and the Discord bot                            |
+| `src/db`                    | Schema, connection and the migration runner                                |
+| `src/components/evangelion` | EVA-UI as the shadcn CLI installed it, plus two font weights in `fonts.ts` |
+| `src/components/front-page` | The header, card, frame and footer of the front page                       |
+| `drizzle`                   | Generated SQL migrations                                                   |
+| `scripts/start.sh`          | Container entrypoint: restore, then run under Litestream                   |
 
 ## Changing the schema
 
