@@ -26,7 +26,7 @@ export function Header() {
         alt=""
         width={100}
         height={64}
-        className="ml-auto h-16 w-auto"
+        className="motion-safe:animate-ship-hover ml-auto h-16 w-auto"
       />
     </header>
   );
