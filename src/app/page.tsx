@@ -1,3 +1,4 @@
+import { Footer } from "@/components/front-page/footer";
 import { Header } from "@/components/front-page/header";
 import { IntroCard } from "@/components/front-page/intro-card";
 import { OrgFrame } from "@/components/front-page/org-frame";
@@ -16,7 +17,7 @@ export default function Home() {
           <OrgFrame />
         </div>
       </main>
-      <footer className="border-t-2 border-(--eu-accent) px-3.5 pt-2 pb-3.5 lg:px-8" />
+      <Footer />
     </>
   );
 }
