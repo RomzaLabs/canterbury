@@ -1,5 +1,7 @@
 # canterbury
 
+Version 0.2.0
+
 Pur N' Kleen: a worker-owned Star Citizen hauling co-op.
 
 This repo is the rebuild of purnkleen.com. One TypeScript app holds the website, the Discord bot endpoint and the logic they share.
