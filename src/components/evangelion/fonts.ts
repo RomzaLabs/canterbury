@@ -20,7 +20,7 @@ const mincho = Shippori_Mincho_B1({
 const telop = Barlow_Condensed({
   variable: "--eva-telop",
   subsets: ["latin"],
-  weight: ["500", "700"],
+  weight: ["400", "500", "700"],
   display: "swap",
 });
 
@@ -33,7 +33,7 @@ const display = League_Gothic({
 const serif = Newsreader({
   variable: "--eva-serif",
   subsets: ["latin"],
-  weight: ["600", "700"],
+  weight: ["400", "600", "700"],
   display: "swap",
 });
 
