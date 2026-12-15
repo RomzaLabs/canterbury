@@ -1,6 +1,19 @@
 @import "tailwindcss";
 
 /*
+ * EVA-UI's fonts as Tailwind utilities (font-display, font-telop and so on).
+ * next/font sets the --eva-* variables on .eva-root, not on :root, so `inline`
+ * makes each utility read the variable where it is used.
+ */
+@theme inline {
+  --font-display: var(--eva-display), "League Gothic", sans-serif;
+  --font-telop: var(--eva-telop), "Barlow Condensed", sans-serif;
+  --font-mincho: var(--eva-mincho), serif;
+  --font-serif: var(--eva-serif), Georgia, serif;
+  --font-mono: var(--eva-mono), monospace;
+}
+
+/*
  * Pur N' Kleen gold over the EVA-UI "original" theme. The body prefix only
  * raises specificity, so these win whichever stylesheet loads last.
  */
