@@ -7,12 +7,11 @@ export type Db = BetterSQLite3Database<typeof schema>;
 // Kept on globalThis so dev hot reloads reuse the one connection.
 const globalForDb = globalThis as typeof globalThis & { __canterburyDb?: Db };
 
-function open(): Db {
-  const path = process.env.DATABASE_PATH;
-  if (!path) {
-    throw new Error("DATABASE_PATH is not set. Copy .env.example to .env.");
-  }
-
+/**
+ * Opens the database file at `path` with the settings every connection needs.
+ * The app goes through `getDb()`; tests pass `:memory:`.
+ */
+export function openDb(path: string): Db {
   const sqlite = new Database(path);
   // WAL is what Litestream replicates. The timeout lets a write wait out a
   // Litestream checkpoint instead of failing with SQLITE_BUSY.
@@ -29,7 +28,15 @@ function open(): Db {
  * (as `next build` does) needs neither the env var nor the file.
  */
 export function getDb(): Db {
-  return (globalForDb.__canterburyDb ??= open());
+  return (globalForDb.__canterburyDb ??= openDb(databasePath()));
+}
+
+function databasePath(): string {
+  const path = process.env.DATABASE_PATH;
+  if (!path) {
+    throw new Error("DATABASE_PATH is not set. Copy .env.example to .env.");
+  }
+  return path;
 }
 
 export { schema };
