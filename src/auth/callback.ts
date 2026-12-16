@@ -8,6 +8,13 @@
 /** The cookie that holds the state between /auth/login and /auth/callback. */
 export const STATE_COOKIE = "pnk_oauth_state";
 
+/** The cookie that holds PKCE's verifier for the same ten minutes. */
+export const VERIFIER_COOKIE = "pnk_oauth_verifier";
+
+/** Both cookies are sent to /auth only, and a login has this long to finish. */
+export const LOGIN_COOKIE_PATH = "/auth";
+export const LOGIN_COOKIE_SECONDS = 10 * 60;
+
 export type CallbackCheck = { ok: true; code: string } | { ok: false };
 
 export function checkCallback(
