@@ -6,6 +6,9 @@ primary_region = "iad"
 
 [env]
   DATABASE_PATH = "/data/canterbury.db"
+  # The site's one public origin. Discord login returns here, and the
+  # session cookie belongs to this host.
+  APP_URL = "https://purnkleen.com"
 
 # The SQLite database lives on this volume. `fly deploy` creates it for a
 # new machine, and scripts/start.sh restores from Tigris when it is empty.
