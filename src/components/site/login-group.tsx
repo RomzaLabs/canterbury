@@ -1,4 +1,5 @@
 import { LOGIN } from "@/app/content";
+import { getViewer } from "@/auth/current";
 import type { Viewer } from "@/auth/viewer";
 import { EvaStatusPlate } from "@/components/evangelion/sync/status-plate";
 import { Button } from "@/components/pnk";
@@ -46,4 +47,22 @@ export function LoginGroupView({ viewer }: { viewer: Viewer | undefined }) {
       </form>
     </div>
   );
+}
+
+/**
+ * The login group for the person behind this request. It reads the session,
+ * so it must sit inside `<Suspense>`, with `LoginGroupFallback` in its place
+ * until it arrives.
+ */
+export async function LoginGroup() {
+  return <LoginGroupView viewer={await getViewer()} />;
+}
+
+/**
+ * Holds the login group's place while the session is read: the same box, with
+ * nothing in it. An empty box cannot flash the wrong state, and the header
+ * does not move when the real one arrives.
+ */
+export function LoginGroupFallback() {
+  return <div className={LOGIN_SLOT} />;
 }

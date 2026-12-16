@@ -1,9 +1,14 @@
 import Image from "next/image";
+import { Suspense } from "react";
 import { HEADER } from "@/app/content";
+import { LoginGroup, LoginGroupFallback } from "./login-group";
 
 /**
- * Logo, name and ship. Below lg the name drops to its own row under the logo
- * and the ship.
+ * Logo, name, login group and ship. Below lg the name drops to its own row
+ * under the logo and the ship, and the login group to a row under the name.
+ *
+ * The login group is the one part that reads the request, so it alone waits
+ * behind <Suspense>. The rest is in the prerendered shell.
  */
 export function Header() {
   return (
@@ -21,6 +26,9 @@ export function Header() {
         </h1>
         <span className="eu-field-label mt-2 block">{HEADER.label}</span>
       </div>
+      <Suspense fallback={<LoginGroupFallback />}>
+        <LoginGroup />
+      </Suspense>
       <Image
         src="/starfarergemini-1849873681.png"
         alt=""
