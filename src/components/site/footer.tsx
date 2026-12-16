@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { BADGE_ALT, FOOTER_LINKS, FOOTER_NOTICE } from "@/app/content";
+import { Button } from "@/components/pnk";
 
 /** Links and the fan-site notice, with the community badge on the right. */
 export function Footer() {
@@ -8,13 +9,9 @@ export function Footer() {
       <div className="min-w-0 flex-[1_1_320px]">
         <nav aria-label="Links" className="flex flex-wrap gap-x-8">
           {FOOTER_LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="font-telop inline-flex min-h-11 items-center text-[15px] leading-none font-bold tracking-[0.08em] whitespace-nowrap text-(--eu-accent) uppercase underline underline-offset-4 hover:text-(--eu-ink)"
-            >
+            <Button key={link.href} variant="link" href={link.href}>
               {link.label}
-            </a>
+            </Button>
           ))}
         </nav>
         <p className="max-w-[100ch] font-mono text-[13px] leading-[1.3] text-(--eu-ink)">
