@@ -72,17 +72,22 @@ In production the server applies pending migrations as it starts, so a deploy is
 
 ## Environment variables
 
-`.env.example` lists every variable. Locally only `DATABASE_PATH` is needed.
+`.env.example` lists every variable. Locally only `DATABASE_PATH` is needed to start the site. Discord login also needs `APP_URL` and the four variables below it; [Discord application](#discord-application) says where each value comes from.
 
-| Variable                | Where it is set    | Purpose                               |
-| ----------------------- | ------------------ | ------------------------------------- |
-| `DATABASE_PATH`         | `.env`, `fly.toml` | Path to the SQLite file               |
-| `BUCKET_NAME`           | Fly secret         | Tigris bucket that holds the backups  |
-| `AWS_ACCESS_KEY_ID`     | Fly secret         | Tigris access key                     |
-| `AWS_SECRET_ACCESS_KEY` | Fly secret         | Tigris secret key                     |
-| `AWS_ENDPOINT_URL_S3`   | Fly secret         | Tigris endpoint                       |
-| `AWS_REGION`            | Fly secret         | Always `auto` for Tigris              |
-| `LITESTREAM_DISABLED`   | Local Docker only  | `true` runs the image without backups |
+| Variable                | Where it is set    | Purpose                                                                                              |
+| ----------------------- | ------------------ | ---------------------------------------------------------------------------------------------------- |
+| `DATABASE_PATH`         | `.env`, `fly.toml` | Path to the SQLite file                                                                              |
+| `APP_URL`               | `.env`, `fly.toml` | The site's one public origin: `http://localhost:3000` locally, `https://purnkleen.com` in production |
+| `DISCORD_CLIENT_ID`     | `.env`, Fly secret | The Discord application's client ID                                                                  |
+| `DISCORD_CLIENT_SECRET` | `.env`, Fly secret | The Discord application's client secret                                                              |
+| `SESSION_SECRET`        | `.env`, Fly secret | Seals the session cookie. At least 32 characters                                                     |
+| `ADMIN_DISCORD_IDS`     | `.env`, Fly secret | Comma-separated Discord IDs of the admins                                                            |
+| `BUCKET_NAME`           | Fly secret         | Tigris bucket that holds the backups                                                                 |
+| `AWS_ACCESS_KEY_ID`     | Fly secret         | Tigris access key                                                                                    |
+| `AWS_SECRET_ACCESS_KEY` | Fly secret         | Tigris secret key                                                                                    |
+| `AWS_ENDPOINT_URL_S3`   | Fly secret         | Tigris endpoint                                                                                      |
+| `AWS_REGION`            | Fly secret         | Always `auto` for Tigris                                                                             |
+| `LITESTREAM_DISABLED`   | Local Docker only  | `true` runs the image without backups                                                                |
 
 Secrets live in Fly, never in this repo or in `fly.toml`.
 
