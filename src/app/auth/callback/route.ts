@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { checkCallback, LOGIN_COOKIE_PATH, STATE_COOKIE, VERIFIER_COOKIE } from "@/auth/callback";
 import {
@@ -21,6 +22,10 @@ import { getDb } from "@/db";
  * did not match, or the exchange failed.
  */
 export async function GET(request: NextRequest) {
+  // `next build` tries to prerender a GET handler. This stops it there, so a
+  // build needs none of the auth variables and no visitor shares an answer.
+  await io();
+
   const app = appUrl();
   const failed = () => leave(new URL("/?login=failed", app));
 

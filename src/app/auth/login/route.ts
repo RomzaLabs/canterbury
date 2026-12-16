@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import {
   LOGIN_COOKIE_PATH,
@@ -18,6 +19,10 @@ import { authorizeUrl, newLoginAttempt } from "@/auth/discord";
  * state and the PKCE verifier as cookies and sends the visitor to Discord.
  */
 export async function GET(request: NextRequest) {
+  // `next build` tries to prerender a GET handler. This stops it there, so a
+  // build needs none of the auth variables and no visitor shares an answer.
+  await io();
+
   const app = appUrl();
 
   const elsewhere = canonicalRedirect(
