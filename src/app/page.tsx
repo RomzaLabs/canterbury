@@ -1,5 +1,5 @@
-import { Footer } from "@/components/front-page/footer";
-import { Header } from "@/components/front-page/header";
+import { Footer } from "@/components/site/footer";
+import { Header } from "@/components/site/header";
 import { IntroCard } from "@/components/front-page/intro-card";
 import { OrgFrame } from "@/components/front-page/org-frame";
 
