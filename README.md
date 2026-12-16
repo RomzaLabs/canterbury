@@ -91,6 +91,70 @@ In production the server applies pending migrations as it starts, so a deploy is
 
 Secrets live in Fly, never in this repo or in `fly.toml`.
 
+## Discord application
+
+Discord login runs on one Discord application, named "Pur N' Kleen". It serves local development and production, and the bot will use it too. These steps create it from an empty Discord account and end with a working local `.env`.
+
+The client secret and the session secret go from Discord and the terminal straight into `.env` and Fly. They never go into the repo, an issue or a chat.
+
+### Create the application
+
+1. Sign in at https://discord.com/developers/applications and choose "New Application". Name it `Pur N' Kleen`. People see the name and the icon on the consent screen when they log in.
+2. On the **OAuth2** tab, add two redirects, exactly as written here:
+   - `http://localhost:3000/auth/callback`
+   - `https://purnkleen.com/auth/callback`
+3. On the same tab, leave "Public Client" off and copy the client ID.
+4. Choose "Reset Secret" and copy the client secret. Discord shows it once. Resetting it later replaces it, so `.env` and Fly then need the new one.
+5. On the **Installation** tab, set the install link to "None". Then, on the **Bot** tab, turn "Public Bot" off. Nobody outside the org can then add the application to a server.
+
+The site asks for the `identify` scope when it sends someone to Discord, so there are no scopes to choose in the portal.
+
+### Fill in the local `.env`
+
+1. Find the Discord ID of each admin. In Discord, turn on Developer Mode under Settings, Advanced. Then right-click the person and choose "Copy User ID".
+2. Generate a session secret:
+
+   ```sh
+   openssl rand -base64 32
+   ```
+
+3. Add the values to `.env`:
+
+   ```sh
+   APP_URL=http://localhost:3000
+   DISCORD_CLIENT_ID=<client ID>
+   DISCORD_CLIENT_SECRET=<client secret>
+   SESSION_SECRET=<output of openssl>
+   ADMIN_DISCORD_IDS=<admin ID>,<another admin ID>
+   ```
+
+### Set the production secrets
+
+Production reads `APP_URL` from `fly.toml`. The other four are Fly secrets.
+
+```sh
+# Copies the three Discord values from .env, so none is typed into the shell.
+grep -E '^(DISCORD_CLIENT_ID|DISCORD_CLIENT_SECRET|ADMIN_DISCORD_IDS)=' .env | fly secrets import --app purnkleen
+
+# Production gets a session secret of its own.
+fly secrets set SESSION_SECRET="$(openssl rand -base64 32)" --app purnkleen
+```
+
+Each command restarts the machine. `fly secrets list` then shows the four names.
+
+Changing `SESSION_SECRET` logs everyone out, because the cookies sealed with the old one no longer open.
+
+### The canonical host
+
+Three hosts serve the site: `purnkleen.com`, `www.purnkleen.com` and `purnkleen.fly.dev`. The canonical one is `https://purnkleen.com`, and `APP_URL` states it.
+
+The site needs one stated address for two reasons:
+
+- A cookie belongs to one host, and Discord only returns to a redirect URL registered in advance. A login that starts on one host and returns to another loses its state cookie and shows as "login cancelled".
+- Behind Fly's proxy the server can see an internal host, and request headers can be forged. A stated address cannot be wrong in that way.
+
+Neither `purnkleen.com` nor `www.purnkleen.com` is technically better. `purnkleen.com` is shorter and is the address already in use.
+
 ## Deploying to Fly.io
 
 Install [flyctl](https://fly.io/docs/flyctl/install/) and run `fly auth login`.
