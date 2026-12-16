@@ -56,7 +56,9 @@ CI runs `lint`, `format:check`, `typecheck`, `test` and `build` on every pull re
 | `src/core`                  | Logic shared by the website and the Discord bot                            |
 | `src/db`                    | Schema, connection and the migration runner                                |
 | `src/components/evangelion` | EVA-UI as the shadcn CLI installed it, plus two font weights in `fonts.ts` |
-| `src/components/front-page` | The header, card, frame and footer of the front page                       |
+| `src/components/pnk`        | The component kit: Button, Frame and Card, as the design system names them |
+| `src/components/site`       | The header and footer every page shares                                    |
+| `src/components/front-page` | The card and frame of the front page                                       |
 | `drizzle`                   | Generated SQL migrations                                                   |
 | `scripts/start.sh`          | Container entrypoint: restore, then run under Litestream                   |
 
