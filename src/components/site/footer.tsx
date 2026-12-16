@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { BADGE_ALT, FOOTER_LINKS, FOOTER_NOTICE } from "@/app/content";
-import { Button } from "@/components/pnk/button";
+import { Button } from "@/components/pnk";
 
 /** Links and the fan-site notice, with the community badge on the right. */
 export function Footer() {

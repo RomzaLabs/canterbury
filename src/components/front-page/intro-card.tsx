@@ -1,5 +1,5 @@
 import { CARD } from "@/app/content";
-import { Card } from "@/components/pnk/card";
+import { Card } from "@/components/pnk";
 
 /** The blurb: a Card with a title and a body, no top line and no sub line. */
 export function IntroCard() {

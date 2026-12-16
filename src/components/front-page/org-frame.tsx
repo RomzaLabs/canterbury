@@ -1,6 +1,6 @@
 import { ORG_FRAME_TITLE, ORG_TILES, type OrgTileId } from "@/app/content";
 import { EvaStatTile } from "@/components/evangelion/sync/stat-tile";
-import { Frame } from "@/components/pnk/frame";
+import { Frame } from "@/components/pnk";
 
 /**
  * Where each tile sits. The tiles stay in desktop order in the markup: three
