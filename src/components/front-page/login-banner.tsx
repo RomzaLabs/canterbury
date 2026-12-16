@@ -1,4 +1,5 @@
 import { LOGIN } from "@/app/content";
+import { getViewer } from "@/auth/current";
 import type { Viewer } from "@/auth/viewer";
 
 /** What a page receives for one query parameter. */
@@ -35,4 +36,18 @@ export function LoginBannerView({
       {message}
     </div>
   );
+}
+
+/**
+ * The banner for this request. It reads the session and the query string, so
+ * it must sit inside `<Suspense>`. Its fallback is nothing: most visitors get
+ * no banner, and an empty row would only push the page down and back.
+ */
+export async function LoginBanner({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, QueryValue>>;
+}) {
+  const [viewer, { login }] = await Promise.all([getViewer(), searchParams]);
+  return <LoginBannerView viewer={viewer} login={login} />;
 }

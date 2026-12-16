@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { IntroCard } from "@/components/front-page/intro-card";
+import { LoginBanner } from "@/components/front-page/login-banner";
 import { OrgFrame } from "@/components/front-page/org-frame";
 
 // The front page is hand-typed content, and what a link prefetches of it
@@ -8,13 +10,18 @@ import { OrgFrame } from "@/components/front-page/org-frame";
 // database read outside <Suspense> fails the build.
 export const ensureStatic = "prefetch";
 
-export default function Home() {
+export default function Home({ searchParams }: PageProps<"/">) {
   return (
-    <main className="flex flex-1 items-center justify-center p-3.5 lg:p-8">
-      <div className="grid w-full max-w-[1136px] grid-cols-1 gap-3.5 lg:grid-cols-2">
-        <IntroCard />
-        <OrgFrame />
-      </div>
-    </main>
+    <>
+      <Suspense fallback={null}>
+        <LoginBanner searchParams={searchParams} />
+      </Suspense>
+      <main className="flex flex-1 items-center justify-center p-3.5 lg:p-8">
+        <div className="grid w-full max-w-[1136px] grid-cols-1 gap-3.5 lg:grid-cols-2">
+          <IntroCard />
+          <OrgFrame />
+        </div>
+      </main>
+    </>
   );
 }
