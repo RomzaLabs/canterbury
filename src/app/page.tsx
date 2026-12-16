@@ -1,9 +1,12 @@
 import { IntroCard } from "@/components/front-page/intro-card";
 import { OrgFrame } from "@/components/front-page/org-frame";
 
-// The front page is hand-typed content. This fails the build if the route
-// ever needs a request to render.
-export const ensureStatic = "navigation";
+// The front page is hand-typed content, and what a link prefetches of it
+// stays static. Only the parts that read the session (the login group and the
+// banner) render per request, each behind its own <Suspense>. "navigation"
+// would forbid even those. The build guard is Cache Components: a cookie or a
+// database read outside <Suspense> fails the build.
+export const ensureStatic = "prefetch";
 
 export default function Home() {
   return (
