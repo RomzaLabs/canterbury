@@ -9,6 +9,18 @@ export const HEADER = {
   label: "A worker-owned resources and trading co-op",
 } as const;
 
+/** The login group in the header and the banner under it. */
+export const LOGIN = {
+  logIn: "Log in with Discord",
+  logOut: "Log out",
+  member: "Member",
+  notMember: "Not a member",
+  notMemberBanner:
+    "You’re logged in, but you’re not a Pur N’ Kleen member yet. Membership is by invitation from someone already in.",
+  failedBanner:
+    "Discord login was cancelled or didn’t go through. Nothing was saved. You can try again.",
+} as const;
+
 export const CARD = {
   title: "We do the work that keeps everyone else flying.",
   body: "Resources, trading, supply runs: the unglamorous jobs. No PvP, no mandatory ops, no drama. New or veteran, fly with the crew or run a load solo at 2am; both count. What we build belongs to the members: one member, one vote. We stay small on purpose, so you join by invitation from someone already in.",

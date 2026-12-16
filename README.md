@@ -1,6 +1,6 @@
 # canterbury
 
-Version 0.4.0
+Version 0.5.0
 
 Pur N' Kleen: a worker-owned Star Citizen hauling co-op.
 
@@ -54,6 +54,7 @@ CI runs `lint`, `format:check`, `typecheck`, `test` and `build` on every pull re
 | `src/app`                   | Pages and route handlers                                                   |
 | `src/app/content.ts`        | Every word and link on the front page                                      |
 | `src/core`                  | Logic shared by the website and the Discord bot                            |
+| `src/auth`                  | Discord login: the session cookie, the state check and who is logged in    |
 | `src/db`                    | Schema, connection and the migration runner                                |
 | `src/components/evangelion` | EVA-UI as the shadcn CLI installed it, plus two font weights in `fonts.ts` |
 | `src/components/pnk`        | The component kit: Button, Frame and Card, as the design system names them |
@@ -154,6 +155,10 @@ The site needs one stated address for two reasons:
 - Behind Fly's proxy the server can see an internal host, and request headers can be forged. A stated address cannot be wrong in that way.
 
 Neither `purnkleen.com` nor `www.purnkleen.com` is technically better. `purnkleen.com` is shorter and is the address already in use.
+
+### Logging in on a phone
+
+On a phone with the Discord app installed, Discord may hand the approval to the app and then return to the phone's default browser. A login that started in another browser comes back without its state cookie, so the site shows "Discord login was cancelled or didn't go through." Nothing is saved. Starting the login in the default browser works.
 
 ## Deploying to Fly.io
 
