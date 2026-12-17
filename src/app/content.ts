@@ -1,6 +1,6 @@
 /**
- * Every word and link on the front page. Edit the copy here, not in the
- * components that lay it out.
+ * Every word and link on the front page and the not-found page. Edit the copy
+ * here, not in the components that lay it out.
  */
 
 export const HEADER = {
@@ -24,6 +24,19 @@ export const LOGIN = {
 export const CARD = {
   title: "We do the work that keeps everyone else flying.",
   body: "Resources, trading, supply runs: the unglamorous jobs. No PvP, no mandatory ops, no drama. New or veteran, fly with the crew or run a load solo at 2am; both count. What we build belongs to the members: one member, one vote. We stay small on purpose, so you join by invitation from someone already in.",
+} as const;
+
+/** The page an unknown address gets: a Card, and a Frame around one Stat Tile. */
+export const NOT_FOUND = {
+  top: "Error 404",
+  title: "Nothing at this address.",
+  body: "The link may be old, or the address was typed wrong. Nothing is broken on your end.",
+  back: "Back to the front page",
+  frameTitle: "Address lookup",
+  statusLabel: "Status",
+  statusValue: "404",
+  statusCaption: "NO PAGE AT THIS ADDRESS",
+  requested: "Requested",
 } as const;
 
 export const ORG_FRAME_TITLE = "Organization // PNK";
