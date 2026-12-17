@@ -1,6 +1,6 @@
 # canterbury
 
-Version 0.5.0
+Version 0.6.0
 
 Pur N' Kleen: a worker-owned Star Citizen hauling co-op.
 
@@ -52,7 +52,7 @@ CI runs `lint`, `format:check`, `typecheck`, `test` and `build` on every pull re
 | Path                        | Holds                                                                      |
 | --------------------------- | -------------------------------------------------------------------------- |
 | `src/app`                   | Pages and route handlers                                                   |
-| `src/app/content.ts`        | Every word and link on the front page                                      |
+| `src/app/content.ts`        | Every word and link on the front page and the not-found page               |
 | `src/core`                  | Logic shared by the website and the Discord bot                            |
 | `src/auth`                  | Discord login: the session cookie, the state check and who is logged in    |
 | `src/db`                    | Schema, connection and the migration runner                                |
@@ -60,6 +60,7 @@ CI runs `lint`, `format:check`, `typecheck`, `test` and `build` on every pull re
 | `src/components/pnk`        | The component kit: Button, Frame and Card, as the design system names them |
 | `src/components/site`       | The header and footer every page shares                                    |
 | `src/components/front-page` | The card and frame of the front page                                       |
+| `src/components/not-found`  | The requested address line of the not-found page                           |
 | `drizzle`                   | Generated SQL migrations                                                   |
 | `scripts/start.sh`          | Container entrypoint: restore, then run under Litestream                   |
 
