@@ -1,5 +1,6 @@
 import { NOT_FOUND } from "@/app/content";
 import { EvaStatTile } from "@/components/evangelion/sync/stat-tile";
+import { RequestedPath } from "@/components/not-found/requested-path";
 import { Button, Card, Frame } from "@/components/pnk";
 
 /*
@@ -25,12 +26,15 @@ export default function NotFound() {
           </div>
         </Card>
         <Frame title={NOT_FOUND.frameTitle}>
-          <EvaStatTile
-            label={NOT_FOUND.statusLabel}
-            value={NOT_FOUND.statusValue}
-            caption={NOT_FOUND.statusCaption}
-            className={`uppercase ${ODOMETER}`}
-          />
+          <div className="flex flex-col gap-2">
+            <EvaStatTile
+              label={NOT_FOUND.statusLabel}
+              value={NOT_FOUND.statusValue}
+              caption={NOT_FOUND.statusCaption}
+              className={`uppercase ${ODOMETER}`}
+            />
+            <RequestedPath />
+          </div>
         </Frame>
       </div>
     </main>
