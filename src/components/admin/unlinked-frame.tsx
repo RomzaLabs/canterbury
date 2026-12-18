@@ -1,5 +1,5 @@
 import { linkMember } from "@/app/admin/actions";
-import { idLabel, LINK, UNLINKED } from "@/app/admin/content";
+import { idLabel, LINK, MEMBERSHIP_OPTIONS, UNLINKED } from "@/app/admin/content";
 import { Button, Choice, Field, Frame } from "@/components/pnk";
 import type { User } from "@/db/schema";
 
@@ -11,12 +11,6 @@ function utcMinute(date: Date): string {
 }
 
 const LINE = "font-mono text-[13px] leading-[1.4] text-(--eu-muted)";
-
-/** Main or Affiliate, as the membership choice posts them. */
-export const MEMBERSHIP_OPTIONS = [
-  { value: "MAIN", label: LINK.main },
-  { value: "AFFILIATE", label: LINK.affiliate },
-];
 
 /** Why one row's link was not accepted, and the handle that was typed into it. */
 export interface LinkError {

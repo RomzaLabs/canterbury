@@ -34,6 +34,12 @@ export const LINK = {
   submit: "Link",
 } as const;
 
+/** Main or Affiliate, as the Membership choice posts and labels them. */
+export const MEMBERSHIP_OPTIONS = [
+  { value: "MAIN", label: LINK.main },
+  { value: "AFFILIATE", label: LINK.affiliate },
+];
+
 /** Everyone an admin has linked to an RSI handle. */
 export const MEMBERS = {
   title: (count: number) => `Members // ${count}`,
