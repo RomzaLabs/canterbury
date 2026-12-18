@@ -124,3 +124,15 @@ export function linkUser(
 export function unlinkUser(db: Db, discordId: string): void {
   db.update(users).set({ membership: "NONE" }).where(eq(users.discordId, discordId)).run();
 }
+
+/**
+ * Switches a member between main and affiliate. Only a member is switched: an
+ * unlinked account has no handle to be a member under, and becomes one through
+ * `linkUser`.
+ */
+export function setMembership(db: Db, discordId: string, membership: MemberKind): void {
+  db.update(users)
+    .set({ membership })
+    .where(and(eq(users.discordId, discordId), ne(users.membership, "NONE")))
+    .run();
+}
