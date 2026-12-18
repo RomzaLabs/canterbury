@@ -44,25 +44,30 @@ The database is a file at `DATABASE_PATH` (`./data/canterbury.db` by default). D
 | `pnpm db:generate`  | Writes a migration from changes to the schema    |
 | `pnpm db:migrate`   | Applies pending migrations to the local database |
 | `pnpm db:studio`    | Opens Drizzle Studio on the local database       |
+| `pnpm db:seed`      | Adds fake accounts to the local database         |
 
 CI runs `lint`, `format:check`, `typecheck`, `test` and `build` on every pull request.
 
 ## Layout
 
-| Path                        | Holds                                                                      |
-| --------------------------- | -------------------------------------------------------------------------- |
-| `src/app`                   | Pages and route handlers                                                   |
-| `src/app/content.ts`        | Every word and link on the front page and the not-found page               |
-| `src/core`                  | Logic shared by the website and the Discord bot                            |
-| `src/auth`                  | Discord login: the session cookie, the state check and who is logged in    |
-| `src/db`                    | Schema, connection and the migration runner                                |
-| `src/components/evangelion` | EVA-UI as the shadcn CLI installed it, plus two font weights in `fonts.ts` |
-| `src/components/pnk`        | The component kit: Button, Frame and Card, as the design system names them |
-| `src/components/site`       | The header and footer every page shares                                    |
-| `src/components/front-page` | The card and frame of the front page                                       |
-| `src/components/not-found`  | The requested address line of the not-found page                           |
-| `drizzle`                   | Generated SQL migrations                                                   |
-| `scripts/start.sh`          | Container entrypoint: restore, then run under Litestream                   |
+| Path                        | Holds                                                                             |
+| --------------------------- | --------------------------------------------------------------------------------- |
+| `src/app`                   | Pages and route handlers                                                          |
+| `src/app/content.ts`        | Every word and link on the front page and the not-found page                      |
+| `src/app/admin/content.ts`  | Every word and link on the admin page                                             |
+| `src/proxy.ts`              | Answers `/admin` with a 404 for everyone but an admin                             |
+| `src/core`                  | Logic shared by the website and the Discord bot                                   |
+| `src/auth`                  | Discord login: the session cookie, the state check and who is logged in           |
+| `src/db`                    | Schema, connection, the migration runner and the seed                             |
+| `src/components/evangelion` | EVA-UI as the shadcn CLI installed it, plus two font weights in `fonts.ts`        |
+| `src/components/pnk`        | The component kit: Button, Frame, Card and Table, as the design system names them |
+| `src/components/site`       | The header and footer every page shares                                           |
+| `src/components/front-page` | The card and frame of the front page                                              |
+| `src/components/not-found`  | The requested address line of the not-found page                                  |
+| `src/components/admin`      | The admin page and its two lists                                                  |
+| `drizzle`                   | Generated SQL migrations                                                          |
+| `scripts/start.sh`          | Container entrypoint: restore, then run under Litestream                          |
+| `scripts/seed.ts`           | What `pnpm db:seed` runs                                                          |
 
 ## Changing the schema
 
@@ -160,6 +165,26 @@ Neither `purnkleen.com` nor `www.purnkleen.com` is technically better. `purnklee
 ### Logging in on a phone
 
 On a phone with the Discord app installed, Discord may hand the approval to the app and then return to the phone's default browser. A login that started in another browser comes back without its state cookie, so the site shows "Discord login was cancelled or didn't go through." Nothing is saved. Starting the login in the default browser works.
+
+## The admin page
+
+`/admin` lists the Discord accounts waiting to be linked and the current members. It is read-only for now.
+
+Only an admin can open it: someone whose Discord ID is in `ADMIN_DISCORD_IDS`. Being an admin is separate from being a member. Everyone else, logged in or not, gets the same 404 page as any unknown address, and an admin sees an "Admin" link in the header.
+
+### Trying it locally
+
+1. Put your own Discord ID in `ADMIN_DISCORD_IDS` in `.env` and restart `pnpm dev`.
+2. Log in with Discord and open http://localhost:3000/admin.
+3. To see the lists with people in them, run:
+
+   ```sh
+   pnpm db:seed
+   ```
+
+   It adds a dozen fake accounts: some unlinked, some main members, some affiliates, and one in each list that has never logged in. Running it again adds nothing.
+
+The seed refuses to run when `NODE_ENV` is `production`, and it is not in the production image. The fake accounts are the way to test with people other than yourself; there is no dev-only login.
 
 ## Deploying to Fly.io
 
