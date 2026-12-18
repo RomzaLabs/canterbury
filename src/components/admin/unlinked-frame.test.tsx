@@ -133,4 +133,54 @@ describe("the Unlinked frame", () => {
       expect(handleField(row, "value")).toBe("Pruitt_D");
     });
   });
+
+  describe("with a link that was not accepted", () => {
+    const TAKEN = {
+      discordId: TESSA.discordId,
+      handle: "Corvid_Halloran",
+      label: "Already linked",
+      message:
+        "Corvid_Halloran belongs to Mara Lindqvist. Check the roster for the right handle, or unlink Mara Lindqvist first.",
+    };
+    const renderWith = (
+      users: Parameters<typeof UnlinkedFrame>[0]["users"],
+      error: Parameters<typeof UnlinkedFrame>[0]["error"],
+    ) => items(renderToStaticMarkup(<UnlinkedFrame users={users} error={error} />));
+
+    it("says what is wrong directly under that row's handle field", () => {
+      const [tessa] = renderWith([TESSA, DESHAWN], TAKEN);
+
+      expect(tessa).toMatch(
+        /<input [^>]*name="handle"[^>]*\/><p [^>]*data-tone="error"[^>]*><b [^>]*>Already linked<\/b><span[^>]*>Corvid_Halloran belongs to Mara Lindqvist\. Check the roster for the right handle, or unlink Mara Lindqvist first\.<\/span><\/p>/,
+      );
+      expect(handleField(tessa, "aria-invalid")).toBe("true");
+    });
+
+    it("keeps the handle that was typed", () => {
+      const [tessa] = renderWith([TESSA, DESHAWN], TAKEN);
+
+      expect(handleField(tessa, "value")).toBe("Corvid_Halloran");
+    });
+
+    it("shows what was typed in place of a handle the row had kept", () => {
+      const [row] = renderWith([UNLINKED_EARLIER], { ...TAKEN, discordId: DESHAWN.discordId });
+
+      expect(handleField(row, "value")).toBe("Corvid_Halloran");
+    });
+
+    it("leaves every other row as it was", () => {
+      const [, deshawn] = renderWith([TESSA, DESHAWN], TAKEN);
+
+      expect(deshawn).not.toContain("<p");
+      expect(handleField(deshawn, "value")).toBeUndefined();
+      expect(handleField(deshawn, "aria-invalid")).toBeUndefined();
+    });
+
+    it("says nothing when the row is not in the list", () => {
+      const html = renderWith([DESHAWN], TAKEN).join("");
+
+      expect(html).not.toContain("Already linked");
+      expect(html).not.toContain("<p");
+    });
+  });
 });
