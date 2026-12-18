@@ -245,3 +245,79 @@ describe("changeMembership", () => {
     expect(allRows()).toEqual(before);
   });
 });
+
+describe("addMember", () => {
+  const NEW = "733000111222333444";
+
+  beforeEach(() => logInAs(ADMIN));
+
+  it("adds a member who has not logged in yet and says so on the admin page", async () => {
+    const url = await post(actions.addMember, {
+      discordId: NEW,
+      handle: "Saltmarsh_Ito",
+      membership: "AFFILIATE",
+    });
+
+    expect(url).toBe(`/admin?linked=${NEW}`);
+    expect(findByDiscordId(getDb(), NEW)).toMatchObject({
+      discordName: null,
+      rsiHandle: "Saltmarsh_Ito",
+      membership: "AFFILIATE",
+    });
+  });
+
+  it("links the account that already has that ID, and adds no row", async () => {
+    const url = await post(actions.addMember, {
+      discordId: TESSA,
+      handle: "Tess_Okoro",
+      membership: "MAIN",
+    });
+
+    expect(url).toBe(`/admin?linked=${TESSA}`);
+    expect(allRows()).toHaveLength(2);
+    expect(findByDiscordId(getDb(), TESSA)).toMatchObject({
+      discordName: "Tessa Okoro",
+      membership: "MAIN",
+    });
+  });
+
+  it("sends a wrong ID back to the add form with both fields as typed", async () => {
+    const url = await post(actions.addMember, {
+      discordId: "12ab",
+      handle: "Saltmarsh_Ito",
+      membership: "AFFILIATE",
+    });
+
+    expect(url).toBe("/admin?error=bad-id&for=add&id=12ab&handle=Saltmarsh_Ito");
+    expect(allRows()).toHaveLength(2);
+  });
+
+  it("sends a blank handle back to the add form with the ID as typed", async () => {
+    const url = await post(actions.addMember, {
+      discordId: NEW,
+      handle: "",
+      membership: "AFFILIATE",
+    });
+
+    expect(url).toBe(`/admin?error=empty&for=add&id=${NEW}`);
+    expect(allRows()).toHaveLength(2);
+  });
+
+  it("sends a taken handle back to the add form with both fields as typed", async () => {
+    const url = await post(actions.addMember, {
+      discordId: NEW,
+      handle: "corvid_halloran",
+      membership: "AFFILIATE",
+    });
+
+    expect(url).toBe(`/admin?error=taken&for=add&id=${NEW}&handle=corvid_halloran`);
+    expect(allRows()).toHaveLength(2);
+  });
+
+  it("changes nothing and says nothing without a membership", async () => {
+    const url = await post(actions.addMember, { discordId: NEW, handle: "Saltmarsh_Ito" });
+
+    expect(url).toBe("/admin");
+    expect(allRows()).toHaveLength(2);
+  });
+});
