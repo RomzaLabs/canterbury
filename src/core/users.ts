@@ -1,6 +1,24 @@
-import { eq, ne, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { users, type User } from "@/db/schema";
+import { users, type Membership, type User } from "@/db/schema";
+
+/** What a member can be: every membership but `NONE`. */
+export type MemberKind = Exclude<Membership, "NONE">;
+
+/**
+ * What linking an account to a handle came to. Nothing is changed unless it
+ * is `ok`.
+ *
+ * - `empty`: the handle was blank.
+ * - `taken`: another member holds the handle, in some letter case.
+ * - `missing`: the account has no row. The admin page only offers accounts
+ *   that have one.
+ */
+export type LinkResult =
+  | { ok: true; user: User }
+  | { ok: false; error: "empty" }
+  | { ok: false; error: "taken"; holder: User }
+  | { ok: false; error: "missing" };
 
 /**
  * Records that this Discord account logged in at `now`. The first login
@@ -53,4 +71,47 @@ export function listMembers(db: Db): User[] {
     .where(ne(users.membership, "NONE"))
     .orderBy(sql`lower(${users.rsiHandle})`)
     .all();
+}
+
+/**
+ * The member who holds this RSI handle, whatever its letter case, or
+ * undefined. An unlinked account that kept the handle does not hold it.
+ */
+export function findMemberByHandle(db: Db, handle: string): User | undefined {
+  return db
+    .select()
+    .from(users)
+    .where(and(ne(users.membership, "NONE"), sql`lower(${users.rsiHandle}) = lower(${handle})`))
+    .get();
+}
+
+/**
+ * Makes this Discord account a member under an RSI handle, at `now`. An admin
+ * does this after checking the RSI roster. The handle is trimmed, and linking
+ * a member again changes their handle and membership.
+ *
+ * The check and the write cannot be split by another request: the driver is
+ * synchronous and nothing here awaits.
+ */
+export function linkUser(
+  db: Db,
+  link: { discordId: string; handle: string; membership: MemberKind },
+  now: Date,
+): LinkResult {
+  const handle = link.handle.trim();
+  if (handle === "") return { ok: false, error: "empty" };
+
+  const user = findByDiscordId(db, link.discordId);
+  if (user === undefined) return { ok: false, error: "missing" };
+
+  const holder = findMemberByHandle(db, handle);
+  if (holder !== undefined && holder.id !== user.id) return { ok: false, error: "taken", holder };
+
+  const linked = db
+    .update(users)
+    .set({ rsiHandle: handle, membership: link.membership, linkedAt: now })
+    .where(eq(users.id, user.id))
+    .returning()
+    .get();
+  return { ok: true, user: linked };
 }
