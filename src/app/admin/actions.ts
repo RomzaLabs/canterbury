@@ -5,7 +5,13 @@ import { notFound, redirect } from "next/navigation";
 import { isAdminSession } from "@/auth/admin-gate";
 import { adminIds, sessionSecret } from "@/auth/config";
 import { SESSION_COOKIE } from "@/auth/session";
-import { linkUser, unlinkUser, type LinkResult, type MemberKind } from "@/core/users";
+import {
+  linkUser,
+  setMembership,
+  unlinkUser,
+  type LinkResult,
+  type MemberKind,
+} from "@/core/users";
 import { getDb } from "@/db";
 import { noticeUrl } from "./notice";
 
@@ -73,5 +79,14 @@ export async function unlinkMember(form: FormData): Promise<void> {
   await requireAdmin();
 
   unlinkUser(getDb(), text(form, "discordId"));
+  redirect(ADMIN_PAGE);
+}
+
+/** Switches a member between main and affiliate. The members table shows the result, so there is no message. */
+export async function changeMembership(form: FormData): Promise<void> {
+  await requireAdmin();
+
+  const membership = memberKind(form);
+  if (membership !== undefined) setMembership(getDb(), text(form, "discordId"), membership);
   redirect(ADMIN_PAGE);
 }
