@@ -17,6 +17,7 @@ const KIT_CLASSES = [
   "eu-input",
   "eu-choice",
   "eu-form-msg",
+  "eu-table",
 ];
 
 async function lint(file: string, source: string): Promise<string[]> {
@@ -51,12 +52,16 @@ describe("kit classes outside the kit", { timeout: 30_000 }, () => {
     expect(messages).toHaveLength(1);
   });
 
-  it.each(["eu-input-group", "eu-choice-opt", "my-eu-btn", "eu-field-label", "eu-sync"])(
-    "allows %s, which only looks like one",
-    async (name) => {
-      expect(await lint("src/app/sample/page.tsx", withClass(name))).toEqual([]);
-    },
-  );
+  it.each([
+    "eu-input-group",
+    "eu-choice-opt",
+    "my-eu-btn",
+    "eu-field-label",
+    "eu-sync",
+    "eu-table-wrap",
+  ])("allows %s, which only looks like one", async (name) => {
+    expect(await lint("src/app/sample/page.tsx", withClass(name))).toEqual([]);
+  });
 
   it.each(["src/components/pnk/sample.tsx", "src/components/evangelion/sample.tsx"])(
     "allows them in %s",
