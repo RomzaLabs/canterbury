@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { isAdminSession } from "@/auth/admin-gate";
 import { adminIds, sessionSecret } from "@/auth/config";
 import { SESSION_COOKIE } from "@/auth/session";
-import { linkUser, type LinkResult, type MemberKind } from "@/core/users";
+import { linkUser, unlinkUser, type LinkResult, type MemberKind } from "@/core/users";
 import { getDb } from "@/db";
 import { noticeUrl } from "./notice";
 
@@ -66,4 +66,12 @@ export async function linkMember(form: FormData): Promise<void> {
 
   const result = linkUser(getDb(), { discordId, handle, membership }, new Date());
   redirect(afterLink(result, { target: discordId, id: "", handle }));
+}
+
+/** Takes member status from a member. The members table shows the result, so there is no message. */
+export async function unlinkMember(form: FormData): Promise<void> {
+  await requireAdmin();
+
+  unlinkUser(getDb(), text(form, "discordId"));
+  redirect(ADMIN_PAGE);
 }
