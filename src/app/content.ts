@@ -9,17 +9,13 @@ export const HEADER = {
   label: "A worker-owned resources and trading co-op",
 } as const;
 
-/** The login group in the header and the banner under it. */
+/** The login group in the header. */
 export const LOGIN = {
   logIn: "Log in with Discord",
   logOut: "Log out",
   admin: "Admin",
   member: "Member",
   notMember: "Not a member",
-  notMemberBanner:
-    "You’re logged in, but you’re not a Pur N’ Kleen member yet. Membership is by invitation from someone already in.",
-  failedBanner:
-    "Discord login was cancelled or didn’t go through. Nothing was saved. You can try again.",
 } as const;
 
 export const CARD = {
