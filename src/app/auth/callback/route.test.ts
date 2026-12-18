@@ -9,7 +9,7 @@ import { GET } from "./route";
 
 const SECRET = "a-session-secret-of-32-characters!";
 const MARA = "123456789012345678";
-const FAILED = "http://localhost:3000/?login=failed";
+const FRONT_PAGE = "http://localhost:3000/";
 
 /** A return from Discord. By default the browser still holds both login cookies. */
 function request(query: string, cookies: Record<string, string> = LOGIN_COOKIES) {
@@ -87,7 +87,7 @@ describe("GET /auth/callback", () => {
       const response = await GET(request(query, cookies));
 
       expect(response.status).toBe(307);
-      expect(response.headers.get("location")).toBe(FAILED);
+      expect(response.headers.get("location")).toBe(FRONT_PAGE);
       expect(setCookie(response, SESSION_COOKIE)).toBeUndefined();
       expect(discord).not.toHaveBeenCalled();
     });
@@ -98,7 +98,7 @@ describe("GET /auth/callback", () => {
       const response = await GET(request("code=the-code&state=the-state"));
 
       expect(response.status).toBe(307);
-      expect(response.headers.get("location")).toBe(FAILED);
+      expect(response.headers.get("location")).toBe(FRONT_PAGE);
       expect(setCookie(response, SESSION_COOKIE)).toBeUndefined();
     });
 
