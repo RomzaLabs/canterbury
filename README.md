@@ -50,26 +50,15 @@ CI runs `lint`, `format:check`, `typecheck`, `test` and `build` on every pull re
 
 ## Layout
 
-| Path                        | Holds                                                                                                        |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `src/app`                   | Pages and route handlers                                                                                     |
-| `src/app/content.ts`        | Every word and link on the front page and the not-found page                                                 |
-| `src/app/admin/content.ts`  | Every word and link on the admin page                                                                        |
-| `src/app/admin/actions.ts`  | The Server Actions the admin page's forms post to                                                            |
-| `src/app/admin/notice.ts`   | What an action leaves in the query string for the admin page to say                                          |
-| `src/proxy.ts`              | Answers `/admin` with a 404 for everyone but an admin                                                        |
-| `src/core`                  | Logic shared by the website and the Discord bot                                                              |
-| `src/auth`                  | Discord login: the session cookie, the state check and who is logged in                                      |
-| `src/db`                    | Schema, connection, the migration runner and the seed                                                        |
-| `src/components/evangelion` | EVA-UI as the shadcn CLI installed it, plus two font weights in `fonts.ts`                                   |
-| `src/components/pnk`        | The component kit, as the design system names it: Button, Card, Choice, Field, Form Message, Frame and Table |
-| `src/components/site`       | The header and footer every page shares                                                                      |
-| `src/components/front-page` | The card and frame of the front page                                                                         |
-| `src/components/not-found`  | The requested address line of the not-found page                                                             |
-| `src/components/admin`      | The admin page: its two lists and the form that adds someone by Discord ID                                   |
-| `drizzle`                   | Generated SQL migrations                                                                                     |
-| `scripts/start.sh`          | Container entrypoint: restore, then run under Litestream                                                     |
-| `scripts/seed.ts`           | What `pnpm db:seed` runs                                                                                     |
+| Path             | Holds                                                                              |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| `src/app`        | Pages and route handlers                                                           |
+| `src/core`       | Logic shared by the website and the Discord bot                                    |
+| `src/auth`       | Discord login                                                                      |
+| `src/db`         | Schema, connection, the migration runner and the seed                              |
+| `src/components` | EVA-UI as the shadcn CLI installed it, the component kit and each page's own parts |
+| `drizzle`        | Generated SQL migrations                                                           |
+| `scripts`        | The container entrypoint and the seed command                                      |
 
 ## Changing the schema
 
