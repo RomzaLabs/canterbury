@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Db } from "@/db";
 import { users, type Membership } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
-import { findByDiscordId, listUnlinked, recordLogin } from "./users";
+import { findByDiscordId, listMembers, listUnlinked, recordLogin } from "./users";
 
 const MARA = "123456789012345678";
 const JONAS = "234567890123456789";
@@ -188,5 +188,64 @@ describe("listUnlinked", () => {
     addUser(db, { name: "Kell", handle: "Ashgrove_Kell", membership: "MAIN" });
 
     expect(listUnlinked(db, 25)).toEqual([]);
+  });
+});
+
+describe("listMembers", () => {
+  it("holds every main member and affiliate, and nobody unlinked", () => {
+    const db = createTestDb();
+    addUser(db, { name: "Kell", handle: "Ashgrove_Kell", membership: "MAIN" });
+    addUser(db, { name: "Tessa", lastLoginAt: minutes(1) });
+    addUser(db, { name: "Owen", handle: "DustyManifest", membership: "AFFILIATE" });
+    addUser(db, { name: "Mara", handle: "Corvid_Halloran" });
+
+    expect(listMembers(db).map((user) => [user.discordName, user.membership])).toEqual([
+      ["Kell", "MAIN"],
+      ["Owen", "AFFILIATE"],
+    ]);
+  });
+
+  it("sorts by RSI handle", () => {
+    const db = createTestDb();
+    addUser(db, { name: "Hiro", handle: "Saltmarsh_Ito", membership: "AFFILIATE" });
+    addUser(db, { name: "Kell", handle: "Ashgrove_Kell", membership: "MAIN" });
+    addUser(db, { name: "Jun", handle: "Fennimore_J", membership: "MAIN" });
+
+    expect(listMembers(db).map((user) => user.rsiHandle)).toEqual([
+      "Ashgrove_Kell",
+      "Fennimore_J",
+      "Saltmarsh_Ito",
+    ]);
+  });
+
+  it("ignores letter case when it sorts", () => {
+    const db = createTestDb();
+    addUser(db, { name: "Hiro", handle: "saltmarsh_ito", membership: "AFFILIATE" });
+    addUser(db, { name: "Annika", handle: "Quillon_Voss", membership: "MAIN" });
+    addUser(db, { name: "Kell", handle: "ashgrove_kell", membership: "MAIN" });
+    addUser(db, { name: "Owen", handle: "DustyManifest", membership: "AFFILIATE" });
+
+    expect(listMembers(db).map((user) => user.rsiHandle)).toEqual([
+      "ashgrove_kell",
+      "DustyManifest",
+      "Quillon_Voss",
+      "saltmarsh_ito",
+    ]);
+  });
+
+  it("lists more than the unlinked list's 25", () => {
+    const db = createTestDb();
+    for (let n = 1; n <= 30; n++) {
+      addUser(db, { name: `Member ${n}`, handle: `Handle_${n}`, membership: "MAIN" });
+    }
+
+    expect(listMembers(db)).toHaveLength(30);
+  });
+
+  it("is empty when nobody is linked", () => {
+    const db = createTestDb();
+    addUser(db, { name: "Tessa", lastLoginAt: minutes(1) });
+
+    expect(listMembers(db)).toEqual([]);
   });
 });
