@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { users, type User } from "@/db/schema";
 
@@ -24,4 +24,19 @@ export function recordLogin(
 /** The row of this Discord account, or undefined when it has none. */
 export function findByDiscordId(db: Db, discordId: string): User | undefined {
   return db.select().from(users).where(eq(users.discordId, discordId)).get();
+}
+
+/**
+ * The accounts no admin has linked, for the admin page: the newest login
+ * first, `limit` at most. A row an admin added by ID has never logged in, and
+ * comes after every row that has.
+ */
+export function listUnlinked(db: Db, limit: number): User[] {
+  return db
+    .select()
+    .from(users)
+    .where(eq(users.membership, "NONE"))
+    .orderBy(sql`${users.lastLoginAt} desc nulls last`)
+    .limit(limit)
+    .all();
 }
