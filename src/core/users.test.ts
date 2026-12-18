@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { Db } from "@/db";
 import { users, type Membership } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
-import { findByDiscordId, linkUser, listMembers, listUnlinked, recordLogin } from "./users";
+import {
+  findByDiscordId,
+  linkUser,
+  listMembers,
+  listUnlinked,
+  recordLogin,
+  unlinkUser,
+} from "./users";
 
 const MARA = "123456789012345678";
 const JONAS = "234567890123456789";
@@ -392,5 +399,53 @@ describe("linkUser", () => {
       membership: "MAIN",
       linkedAt: linked,
     });
+  });
+});
+
+describe("unlinkUser", () => {
+  it("removes member status and keeps the row and its handle", () => {
+    const db = createTestDb();
+    const mara = addUser(db, {
+      name: "Mara",
+      handle: "Corvid_Halloran",
+      membership: "MAIN",
+      lastLoginAt: minutes(5),
+    });
+
+    unlinkUser(db, mara);
+
+    expect(findByDiscordId(db, mara)).toMatchObject({
+      discordName: "Mara",
+      rsiHandle: "Corvid_Halloran",
+      membership: "NONE",
+      lastLoginAt: minutes(5),
+    });
+    expect(db.select().from(users).all()).toHaveLength(1);
+  });
+
+  it("frees the handle for someone else", () => {
+    const db = createTestDb();
+    const mara = addUser(db, { name: "Mara", handle: "Corvid_Halloran", membership: "MAIN" });
+    const tessa = addUser(db, { name: "Tessa" });
+
+    unlinkUser(db, mara);
+    const result = linkUser(
+      db,
+      { discordId: tessa, handle: "Corvid_Halloran", membership: "AFFILIATE" },
+      now,
+    );
+
+    expect(result).toMatchObject({ ok: true });
+    expect(listMembers(db).map((user) => user.discordName)).toEqual(["Tessa"]);
+  });
+
+  it("leaves every other member as they were", () => {
+    const db = createTestDb();
+    const mara = addUser(db, { name: "Mara", handle: "Corvid_Halloran", membership: "MAIN" });
+    const kell = addUser(db, { name: "Kell", handle: "Ashgrove_Kell", membership: "MAIN" });
+
+    unlinkUser(db, mara);
+
+    expect(findByDiscordId(db, kell)?.membership).toBe("MAIN");
   });
 });
