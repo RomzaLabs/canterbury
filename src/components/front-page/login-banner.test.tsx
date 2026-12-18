@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { LOGIN } from "@/app/content";
 import { LoginBannerView } from "./login-banner";
 
-const MEMBER = { name: "Mara Lindqvist", member: true };
-const GUEST = { name: "Jonas Okafor", member: false };
+const MEMBER = { name: "Mara Lindqvist", member: true, admin: false };
+const GUEST = { name: "Jonas Okafor", member: false, admin: false };
 
 const render = (props: Parameters<typeof LoginBannerView>[0]) =>
   renderToStaticMarkup(<LoginBannerView {...props} />);

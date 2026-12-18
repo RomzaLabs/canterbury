@@ -2,8 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { LoginGroupView } from "./login-group";
 
-const MEMBER = { name: "Mara Lindqvist", member: true };
-const GUEST = { name: "Jonas Okafor", member: false };
+const MEMBER = { name: "Mara Lindqvist", member: true, admin: false };
+const GUEST = { name: "Jonas Okafor", member: false, admin: false };
 
 describe("the login group", () => {
   describe("logged out", () => {
