@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { users, type User } from "@/db/schema";
 
@@ -38,5 +38,19 @@ export function listUnlinked(db: Db, limit: number): User[] {
     .where(eq(users.membership, "NONE"))
     .orderBy(sql`${users.lastLoginAt} desc nulls last`)
     .limit(limit)
+    .all();
+}
+
+/**
+ * Everyone an admin has linked, main members and affiliates alike, for the
+ * admin page. Sorted by RSI handle whatever its letter case, which is also how
+ * the table keeps handles unique.
+ */
+export function listMembers(db: Db): User[] {
+  return db
+    .select()
+    .from(users)
+    .where(ne(users.membership, "NONE"))
+    .orderBy(sql`lower(${users.rsiHandle})`)
     .all();
 }
