@@ -3,6 +3,7 @@ import type { Db } from "@/db";
 import { users, type Membership } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
 import {
+  addByDiscordId,
   findByDiscordId,
   linkUser,
   listMembers,
@@ -493,5 +494,116 @@ describe("setMembership", () => {
     setMembership(db, tessa, "MAIN");
 
     expect(findByDiscordId(db, tessa)?.membership).toBe("NONE");
+  });
+});
+
+describe("addByDiscordId", () => {
+  it("creates a member who has no name yet and has never logged in", () => {
+    const db = createTestDb();
+
+    const result = addByDiscordId(
+      db,
+      { discordId: MARA, handle: "Corvid_Halloran", membership: "AFFILIATE" },
+      now,
+    );
+
+    expect(result).toMatchObject({ ok: true, user: { discordId: MARA } });
+    expect(findByDiscordId(db, MARA)).toMatchObject({
+      discordName: null,
+      rsiHandle: "Corvid_Halloran",
+      membership: "AFFILIATE",
+      createdAt: now,
+      lastLoginAt: null,
+      linkedAt: now,
+    });
+  });
+
+  it("links the row of an account that has already logged in, and adds none", () => {
+    const db = createTestDb();
+    recordLogin(db, { discordId: MARA, discordName: "Mara Lindqvist" }, firstSeen);
+
+    addByDiscordId(db, { discordId: MARA, handle: "Corvid_Halloran", membership: "MAIN" }, now);
+
+    expect(db.select().from(users).all()).toHaveLength(1);
+    expect(findByDiscordId(db, MARA)).toMatchObject({
+      discordName: "Mara Lindqvist",
+      rsiHandle: "Corvid_Halloran",
+      membership: "MAIN",
+      createdAt: firstSeen,
+      lastLoginAt: firstSeen,
+    });
+  });
+
+  it("trims the handle", () => {
+    const db = createTestDb();
+
+    addByDiscordId(db, { discordId: MARA, handle: " Corvid_Halloran ", membership: "MAIN" }, now);
+
+    expect(findByDiscordId(db, MARA)?.rsiHandle).toBe("Corvid_Halloran");
+  });
+
+  it.each([
+    ["17 digits", "12345678901234567"],
+    ["20 digits", "12345678901234567890"],
+  ])("takes an ID of %s", (_, discordId) => {
+    const db = createTestDb();
+
+    const result = addByDiscordId(db, { discordId, handle: "MaraL", membership: "MAIN" }, now);
+
+    expect(result).toMatchObject({ ok: true });
+  });
+
+  it.each([
+    ["16 digits", "1234567890123456"],
+    ["21 digits", "123456789012345678901"],
+    ["a letter among the digits", "12345678901234567a"],
+    ["a space after the digits", "123456789012345678 "],
+    ["nothing", ""],
+  ])("returns bad-id for %s and adds no row", (_, discordId) => {
+    const db = createTestDb();
+
+    const result = addByDiscordId(db, { discordId, handle: "MaraL", membership: "MAIN" }, now);
+
+    expect(result).toEqual({ ok: false, error: "bad-id" });
+    expect(db.select().from(users).all()).toEqual([]);
+  });
+
+  it("returns empty for a blank handle and adds no row", () => {
+    const db = createTestDb();
+
+    const result = addByDiscordId(db, { discordId: MARA, handle: " ", membership: "MAIN" }, now);
+
+    expect(result).toEqual({ ok: false, error: "empty" });
+    expect(db.select().from(users).all()).toEqual([]);
+  });
+
+  it("returns taken, with the holder, for another member's handle and adds no row", () => {
+    const db = createTestDb();
+    const kell = addUser(db, { name: "Kell", handle: "Ashgrove_Kell", membership: "MAIN" });
+
+    const result = addByDiscordId(
+      db,
+      { discordId: MARA, handle: "ashgrove_kell", membership: "AFFILIATE" },
+      now,
+    );
+
+    expect(result).toMatchObject({ ok: false, error: "taken", holder: { discordId: kell } });
+    expect(findByDiscordId(db, MARA)).toBeUndefined();
+  });
+
+  it("lets a later login fill the name and keep the membership", () => {
+    const db = createTestDb();
+    addByDiscordId(db, { discordId: MARA, handle: "Corvid_Halloran", membership: "MAIN" }, linked);
+
+    recordLogin(db, { discordId: MARA, discordName: "Mara Lindqvist" }, now);
+
+    expect(db.select().from(users).all()).toHaveLength(1);
+    expect(findByDiscordId(db, MARA)).toMatchObject({
+      discordName: "Mara Lindqvist",
+      rsiHandle: "Corvid_Halloran",
+      membership: "MAIN",
+      lastLoginAt: now,
+      linkedAt: linked,
+    });
   });
 });
