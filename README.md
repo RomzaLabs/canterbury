@@ -142,39 +142,17 @@ Each command restarts the machine. `fly secrets list` then shows the four names.
 
 Changing `SESSION_SECRET` logs everyone out, because the cookies sealed with the old one no longer open.
 
-### The canonical host
-
-Three hosts serve the site: `purnkleen.com`, `www.purnkleen.com` and `purnkleen.fly.dev`. The canonical one is `https://purnkleen.com`, and `APP_URL` states it.
-
-The site needs one stated address for two reasons:
-
-- A cookie belongs to one host, and Discord only returns to a redirect URL registered in advance. A login that starts on one host and returns to another loses its state cookie and shows as "login cancelled".
-- Behind Fly's proxy the server can see an internal host, and request headers can be forged. A stated address cannot be wrong in that way.
-
-Neither `purnkleen.com` nor `www.purnkleen.com` is technically better. `purnkleen.com` is shorter and is the address already in use.
-
 ### Logging in on a phone
 
-On a phone with the Discord app installed, Discord may hand the approval to the app and then return to the phone's default browser. A login that started in another browser comes back without its state cookie, so the site shows "Discord login was cancelled or didn't go through." Nothing is saved. Starting the login in the default browser works.
+On a phone with the Discord app installed, Discord may hand the approval to the app and then return to the phone's default browser. A login that started in another browser then does not go through. Starting the login in the default browser works.
 
 ## The admin page
 
 `/admin` lists the Discord accounts waiting to be linked and the current members. It is where a Discord account becomes a member: nobody can do that for themselves.
 
-Only an admin can open it: someone whose Discord ID is in `ADMIN_DISCORD_IDS`. Being an admin is separate from being a member. Everyone else, logged in or not, gets the same 404 page as any unknown address, and an admin sees an "Admin" link in the header.
+Only an admin can open it: someone whose Discord ID is in `ADMIN_DISCORD_IDS`. Being an admin is separate from being a member. Everyone else gets a 404.
 
-### What an admin can do
-
-Check the [RSI roster](https://robertsspaceindustries.com/en/orgs/PNK/members) first. The RSI org page decides who is a member, and the site holds a hand-checked copy.
-
-- **Link** an unlinked account: type its RSI handle, choose Main or Affiliate, and press "Link". The person sees "Member" on their next page load.
-- **Make affiliate** or **Make main** switches a member between the two.
-- **Unlink** takes member status away. The account goes back to the unlinked list and keeps its handle, so it can be linked again, and the handle is free for another account.
-- **Add by Discord ID** sets someone up before their first login. Their name appears once they log in.
-
-A handle belongs to one member at a time, whatever its letter case. Linking a handle that another member holds is refused, with that member's name.
-
-Every form is plain HTML that posts to a Server Action in `src/app/admin/actions.ts`, so the page works with JavaScript off. Each action checks for an admin again before it does anything.
+Check the [RSI roster](https://robertsspaceindustries.com/en/orgs/PNK/members) before linking anyone. The RSI org page decides who is a member, and the site holds a hand-checked copy.
 
 ### Trying it locally
 
@@ -186,9 +164,9 @@ Every form is plain HTML that posts to a Server Action in `src/app/admin/actions
    pnpm db:seed
    ```
 
-   It adds a dozen fake accounts: some unlinked, some main members, some affiliates, and one in each list that has never logged in. Running it again adds nothing.
+   It adds a dozen fake accounts. Running it again adds nothing.
 
-The seed refuses to run when `NODE_ENV` is `production`, and it is not in the production image. The fake accounts are the way to test with people other than yourself; there is no dev-only login.
+The fake accounts are the way to test with people other than yourself; there is no dev-only login.
 
 ## Deploying to Fly.io
 
