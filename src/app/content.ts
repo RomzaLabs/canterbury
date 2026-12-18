@@ -13,6 +13,7 @@ export const HEADER = {
 export const LOGIN = {
   logIn: "Log in with Discord",
   logOut: "Log out",
+  admin: "Admin",
   member: "Member",
   notMember: "Not a member",
   notMemberBanner:
