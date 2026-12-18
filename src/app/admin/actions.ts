@@ -6,14 +6,15 @@ import { isAdminSession } from "@/auth/admin-gate";
 import { adminIds, sessionSecret } from "@/auth/config";
 import { SESSION_COOKIE } from "@/auth/session";
 import {
+  addByDiscordId,
   linkUser,
   setMembership,
   unlinkUser,
-  type LinkResult,
+  type AddResult,
   type MemberKind,
 } from "@/core/users";
 import { getDb } from "@/db";
-import { noticeUrl } from "./notice";
+import { ADD_FORM, noticeUrl } from "./notice";
 
 /**
  * What the forms on the admin page post to. Each is a Server Action: the form
@@ -54,7 +55,7 @@ function memberKind(form: FormData): MemberKind | undefined {
  * from, with what was typed. A form the page never offers, for an account
  * with no row, gets the plain page.
  */
-function afterLink(result: LinkResult, typed: { target: string; id: string; handle: string }) {
+function afterLink(result: AddResult, typed: { target: string; id: string; handle: string }) {
   if (result.ok) return noticeUrl({ kind: "linked", discordId: result.user.discordId });
   if (result.error === "missing") return ADMIN_PAGE;
   return noticeUrl({ kind: "error", error: result.error, ...typed, handle: typed.handle.trim() });
@@ -74,7 +75,10 @@ export async function linkMember(form: FormData): Promise<void> {
   redirect(afterLink(result, { target: discordId, id: "", handle }));
 }
 
-/** Takes member status from a member. The members table shows the result, so there is no message. */
+/**
+ * Takes member status from a member. The members table shows the result, so
+ * there is no message.
+ */
 export async function unlinkMember(form: FormData): Promise<void> {
   await requireAdmin();
 
@@ -82,11 +86,28 @@ export async function unlinkMember(form: FormData): Promise<void> {
   redirect(ADMIN_PAGE);
 }
 
-/** Switches a member between main and affiliate. The members table shows the result, so there is no message. */
+/**
+ * Switches a member between main and affiliate. The members table shows the
+ * result, so there is no message.
+ */
 export async function changeMembership(form: FormData): Promise<void> {
   await requireAdmin();
 
   const membership = memberKind(form);
   if (membership !== undefined) setMembership(getDb(), text(form, "discordId"), membership);
   redirect(ADMIN_PAGE);
+}
+
+/** Makes a member of an account by its Discord ID, before its first login. */
+export async function addMember(form: FormData): Promise<void> {
+  await requireAdmin();
+
+  const discordId = text(form, "discordId");
+  const handle = text(form, "handle");
+  const membership = memberKind(form);
+  // The form's choice always posts one of the two.
+  if (membership === undefined) redirect(ADMIN_PAGE);
+
+  const result = addByDiscordId(getDb(), { discordId, handle, membership }, new Date());
+  redirect(afterLink(result, { target: ADD_FORM, id: discordId, handle }));
 }
