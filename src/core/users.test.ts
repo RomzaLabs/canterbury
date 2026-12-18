@@ -8,6 +8,7 @@ import {
   listMembers,
   listUnlinked,
   recordLogin,
+  setMembership,
   unlinkUser,
 } from "./users";
 
@@ -447,5 +448,50 @@ describe("unlinkUser", () => {
     unlinkUser(db, mara);
 
     expect(findByDiscordId(db, kell)?.membership).toBe("MAIN");
+  });
+});
+
+describe("setMembership", () => {
+  it("makes a main member an affiliate, and an affiliate a main member", () => {
+    const db = createTestDb();
+    const kell = addUser(db, { name: "Kell", handle: "Ashgrove_Kell", membership: "MAIN" });
+    const owen = addUser(db, { name: "Owen", handle: "DustyManifest", membership: "AFFILIATE" });
+
+    setMembership(db, kell, "AFFILIATE");
+    setMembership(db, owen, "MAIN");
+
+    expect(findByDiscordId(db, kell)?.membership).toBe("AFFILIATE");
+    expect(findByDiscordId(db, owen)?.membership).toBe("MAIN");
+  });
+
+  it("keeps the handle and when the member was linked", () => {
+    const db = createTestDb();
+    const kell = addUser(db, { name: "Kell", handle: "Ashgrove_Kell", membership: "MAIN" });
+
+    setMembership(db, kell, "AFFILIATE");
+
+    expect(findByDiscordId(db, kell)).toMatchObject({
+      rsiHandle: "Ashgrove_Kell",
+      linkedAt: linked,
+    });
+  });
+
+  it("leaves every other member as they were", () => {
+    const db = createTestDb();
+    const kell = addUser(db, { name: "Kell", handle: "Ashgrove_Kell", membership: "MAIN" });
+    const jun = addUser(db, { name: "Jun", handle: "Fennimore_J", membership: "MAIN" });
+
+    setMembership(db, kell, "AFFILIATE");
+
+    expect(findByDiscordId(db, jun)?.membership).toBe("MAIN");
+  });
+
+  it("does not make a member of an unlinked account", () => {
+    const db = createTestDb();
+    const tessa = addUser(db, { name: "Tessa" });
+
+    setMembership(db, tessa, "MAIN");
+
+    expect(findByDiscordId(db, tessa)?.membership).toBe("NONE");
   });
 });
