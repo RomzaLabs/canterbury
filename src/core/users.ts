@@ -136,3 +136,36 @@ export function setMembership(db: Db, discordId: string, membership: MemberKind)
     .where(and(eq(users.discordId, discordId), ne(users.membership, "NONE")))
     .run();
 }
+
+/** A Discord ID is a snowflake: digits only. Today's are 17 to 19 long. */
+const DISCORD_ID = /^\d{17,20}$/;
+
+/** As `LinkResult`, and `bad-id` when the Discord ID is not 17 to 20 digits. */
+export type AddResult = LinkResult | { ok: false; error: "bad-id" };
+
+/**
+ * Makes a member of a Discord account by its ID, for setting someone up
+ * before their first login. An account that has no row gets one, with no name
+ * until that login; one that has a row is linked as `linkUser` would.
+ *
+ * Nothing is added when the ID is wrong or the handle is blank or taken, so a
+ * mistyped form leaves no row behind.
+ */
+export function addByDiscordId(
+  db: Db,
+  add: { discordId: string; handle: string; membership: MemberKind },
+  now: Date,
+): AddResult {
+  if (!DISCORD_ID.test(add.discordId)) return { ok: false, error: "bad-id" };
+
+  const handle = add.handle.trim();
+  if (handle === "") return { ok: false, error: "empty" };
+
+  const holder = findMemberByHandle(db, handle);
+  if (holder !== undefined && holder.discordId !== add.discordId) {
+    return { ok: false, error: "taken", holder };
+  }
+
+  db.insert(users).values({ discordId: add.discordId, createdAt: now }).onConflictDoNothing().run();
+  return linkUser(db, add, now);
+}
