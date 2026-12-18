@@ -1,6 +1,6 @@
 # canterbury
 
-Version 0.8.0
+Version 0.8.1
 
 Pur N' Kleen: a worker-owned Star Citizen hauling co-op.
 
