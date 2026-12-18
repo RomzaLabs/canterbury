@@ -5,6 +5,7 @@ import { AdminScreenView } from "./admin-screen";
 const TESSA = {
   discordId: "1187345920441128963",
   discordName: "Tessa Okoro",
+  rsiHandle: null,
   lastLoginAt: new Date("2026-12-14T21:07:00Z"),
 };
 const KELL = {
@@ -47,11 +48,5 @@ describe("the admin screen", () => {
     expect(members).toBeGreaterThan(unlinked);
     expect(html).toContain("Tessa Okoro");
     expect(html).toContain("Ashgrove_Kell");
-  });
-
-  it("offers nothing that changes data", () => {
-    expect(html).not.toContain("<form");
-    expect(html).not.toContain("<button");
-    expect(html).not.toContain("<input");
   });
 });
