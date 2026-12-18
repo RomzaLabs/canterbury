@@ -115,3 +115,12 @@ export function linkUser(
     .get();
   return { ok: true, user: linked };
 }
+
+/**
+ * Takes member status from this Discord account. The row and its handle stay,
+ * so the account goes back to the unlinked list with the handle to hand, and
+ * the handle is free for another account.
+ */
+export function unlinkUser(db: Db, discordId: string): void {
+  db.update(users).set({ membership: "NONE" }).where(eq(users.discordId, discordId)).run();
+}
