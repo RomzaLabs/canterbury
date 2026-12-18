@@ -191,3 +191,24 @@ describe("linkMember", () => {
     expect(allRows()).toEqual(before);
   });
 });
+
+describe("unlinkMember", () => {
+  beforeEach(() => logInAs(ADMIN));
+
+  it("unlinks the member and goes back to the admin page with nothing to say", async () => {
+    const url = await post(actions.unlinkMember, { discordId: MARA });
+
+    expect(url).toBe("/admin");
+    expect(findByDiscordId(getDb(), MARA)).toMatchObject({
+      membership: "NONE",
+      rsiHandle: "Corvid_Halloran",
+    });
+  });
+
+  it("changes nothing for an account that has no row", async () => {
+    const before = allRows();
+
+    expect(await post(actions.unlinkMember, { discordId: "999999999999999999" })).toBe("/admin");
+    expect(allRows()).toEqual(before);
+  });
+});
