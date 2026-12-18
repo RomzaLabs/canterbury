@@ -2,7 +2,7 @@ import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { getDb } from "@/db";
-import { sessionSecret } from "./config";
+import { adminIds, sessionSecret } from "./config";
 import { SESSION_COOKIE } from "./session";
 import { findViewer, type Viewer } from "./viewer";
 
@@ -21,5 +21,5 @@ import { findViewer, type Viewer } from "./viewer";
 export const getViewer = cache(async (): Promise<Viewer | undefined> => {
   const seal = (await cookies()).get(SESSION_COOKIE)?.value;
   await io();
-  return findViewer(seal, sessionSecret, getDb);
+  return findViewer(seal, sessionSecret, getDb, adminIds);
 });

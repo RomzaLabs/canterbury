@@ -1,3 +1,5 @@
+import { parseAdminIds } from "@/core/admin";
+
 /**
  * The variables Discord login needs. Each is read when it is asked for, never
  * when this module loads, so `next build` and a visitor with no session
@@ -46,4 +48,9 @@ export function discordClientSecret(): string {
 /** Seals the session cookie. Changing it logs everyone out. */
 export function sessionSecret(): string {
   return required("SESSION_SECRET");
+}
+
+/** The Discord IDs of the admins. Never required: unset means nobody is an admin. */
+export function adminIds(): ReadonlySet<string> {
+  return parseAdminIds(process.env.ADMIN_DISCORD_IDS);
 }

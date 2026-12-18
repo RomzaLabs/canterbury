@@ -1,6 +1,6 @@
 {
   "name": "canterbury",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "packageManager": "pnpm@12.29.0",
   "engines": {
@@ -17,7 +17,8 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "db:seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
@@ -39,6 +40,7 @@
     "eslint-config-prettier": "^10.2.0",
     "prettier": "^3.10.2",
     "tailwindcss": "4.3.5",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   }

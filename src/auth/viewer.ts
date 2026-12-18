@@ -1,3 +1,4 @@
+import { isAdmin } from "@/core/admin";
 import { isMember } from "@/core/membership";
 import { findByDiscordId } from "@/core/users";
 import type { Db } from "@/db";
@@ -8,13 +9,16 @@ export interface Viewer {
   /** Their Discord display name, as of their last login. */
   name: string;
   member: boolean;
+  /** Listed in `ADMIN_DISCORD_IDS`. Separate from being a member. */
+  admin: boolean;
 }
 
 /**
  * Who a session cookie belongs to, or undefined for a logged-out visitor.
  *
- * The secret and the database arrive as functions so that neither is touched
- * until it is needed: a visitor with no cookie costs no secret and no query.
+ * The secret, the database and the admin list arrive as functions so that none
+ * is touched until it is needed: a visitor with no cookie costs no secret and
+ * no query.
  * The row is read every time, so linking or unlinking someone shows on their
  * next page load. A session whose row is gone counts as logged out.
  */
@@ -22,6 +26,7 @@ export async function findViewer(
   seal: string | undefined,
   secret: () => string,
   db: () => Db,
+  adminIds: () => ReadonlySet<string>,
 ): Promise<Viewer | undefined> {
   if (!seal) return undefined;
 
@@ -32,5 +37,9 @@ export async function findViewer(
   if (user === undefined) return undefined;
 
   // Only a row an admin added by ID has no name, and it has never logged in.
-  return { name: user.discordName ?? "", member: isMember(user) };
+  return {
+    name: user.discordName ?? "",
+    member: isMember(user),
+    admin: isAdmin(discordId, adminIds()),
+  };
 }

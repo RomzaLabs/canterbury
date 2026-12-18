@@ -5,10 +5,11 @@ import prettier from "eslint-config-prettier/flat";
 
 /*
  * The EVA-UI classes that the kit in src/components/pnk wraps: Button, Frame
- * and Card, then Field, Choice and Form Message. Matched as a whole class
- * name, so eu-input-group and eu-choice-opt are not caught.
+ * and Card, then Field, Choice and Form Message, then Table. Matched as a
+ * whole class name, so eu-input-group, eu-choice-opt and eu-table-wrap are
+ * not caught.
  */
-const KIT_CLASS = String.raw`(?<![\w-])eu-(btn|sync-head|episode-card|input|choice|form-msg)(?![\w-])`;
+const KIT_CLASS = String.raw`(?<![\w-])eu-(btn|sync-head|episode-card|input|choice|form-msg|table)(?![\w-])`;
 const KIT_CLASS_MESSAGE =
   "This EVA-UI class belongs to a kit component. Use the component from src/components/pnk; if it is missing, add it there. See AGENTS.md.";
 

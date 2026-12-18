@@ -16,8 +16,9 @@ export const LOGIN_SLOT =
 /**
  * Who is logged in, and the way in or out.
  *
- * Both controls are plain HTML: a link to /auth/login that nothing prefetches,
- * and a form that posts to /auth/logout. Neither needs JavaScript.
+ * Every control is plain HTML: a link to /auth/login that nothing prefetches,
+ * a form that posts to /auth/logout and, for an admin, a link to /admin. None
+ * needs JavaScript.
  */
 export function LoginGroupView({ viewer }: { viewer: Viewer | undefined }) {
   if (viewer === undefined) {
@@ -42,7 +43,22 @@ export function LoginGroupView({ viewer }: { viewer: Viewer | undefined }) {
         live={false}
         className="shrink-0 uppercase"
       />
-      <form method="post" action="/auth/logout" className="ml-auto shrink-0 lg:ml-0">
+      {/*
+       * Below lg the Admin link and Log out sit together on the right, so
+       * whichever comes first takes the auto margin. From lg up the link is
+       * the group's first item. It is the first control in the markup either
+       * way, so the keyboard reaches the two in the order shown.
+       */}
+      {viewer.admin ? (
+        <Button variant="link" href="/admin" className="ml-auto shrink-0 lg:order-first lg:ml-0">
+          {LOGIN.admin}
+        </Button>
+      ) : null}
+      <form
+        method="post"
+        action="/auth/logout"
+        className={viewer.admin ? "shrink-0" : "ml-auto shrink-0 lg:ml-0"}
+      >
         <Button type="submit">{LOGIN.logOut}</Button>
       </form>
     </div>

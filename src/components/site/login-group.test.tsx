@@ -2,8 +2,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { LoginGroupView } from "./login-group";
 
-const MEMBER = { name: "Mara Lindqvist", member: true };
-const GUEST = { name: "Jonas Okafor", member: false };
+const MEMBER = { name: "Mara Lindqvist", member: true, admin: false };
+const GUEST = { name: "Jonas Okafor", member: false, admin: false };
+const ADMIN = { name: "Rommel", member: true, admin: true };
 
 describe("the login group", () => {
   describe("logged out", () => {
@@ -17,6 +18,10 @@ describe("the login group", () => {
     it("shows no plate and no way to log out", () => {
       expect(html).not.toContain("data-tone");
       expect(html).not.toContain("<form");
+    });
+
+    it("offers no Admin link", () => {
+      expect(html).not.toContain("/admin");
     });
   });
 
@@ -46,6 +51,10 @@ describe("the login group", () => {
     it("offers no login link", () => {
       expect(html).not.toContain("/auth/login");
     });
+
+    it("offers no Admin link", () => {
+      expect(html).not.toContain("/admin");
+    });
   });
 
   describe("logged in, not a member", () => {
@@ -58,6 +67,25 @@ describe("the login group", () => {
 
     it("can log out", () => {
       expect(html).toMatch(/<form [^>]*action="\/auth\/logout"/);
+    });
+  });
+
+  describe("logged in as an admin", () => {
+    const html = renderToStaticMarkup(<LoginGroupView viewer={ADMIN} />);
+
+    it("offers a text link to /admin", () => {
+      expect(html).toMatch(/<a [^>]*href="\/admin"[^>]*>Admin<\/a>/);
+      expect(html).toMatch(/<a [^>]*data-variant="link"[^>]*>Admin<\/a>/);
+    });
+
+    it("keeps the name, the plate and the way out", () => {
+      expect(html).toContain("Rommel");
+      expect(html).toMatch(/<div [^>]*data-tone="ok"[^>]*>Member<\/div>/);
+      expect(html).toMatch(/<form [^>]*action="\/auth\/logout"/);
+    });
+
+    it("puts the Admin link before Log out, so the keyboard reaches them in the order shown", () => {
+      expect(html.indexOf('href="/admin"')).toBeLessThan(html.indexOf("<form"));
     });
   });
 });
