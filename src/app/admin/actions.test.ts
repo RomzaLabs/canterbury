@@ -212,3 +212,36 @@ describe("unlinkMember", () => {
     expect(allRows()).toEqual(before);
   });
 });
+
+describe("changeMembership", () => {
+  beforeEach(() => logInAs(ADMIN));
+
+  it("makes a main member an affiliate, with nothing to say", async () => {
+    const url = await post(actions.changeMembership, { discordId: MARA, membership: "AFFILIATE" });
+
+    expect(url).toBe("/admin");
+    expect(findByDiscordId(getDb(), MARA)).toMatchObject({
+      membership: "AFFILIATE",
+      rsiHandle: "Corvid_Halloran",
+    });
+  });
+
+  it("makes an affiliate a main member", async () => {
+    await post(actions.changeMembership, { discordId: MARA, membership: "AFFILIATE" });
+
+    await post(actions.changeMembership, { discordId: MARA, membership: "MAIN" });
+
+    expect(findByDiscordId(getDb(), MARA)?.membership).toBe("MAIN");
+  });
+
+  it.each([
+    ["an unlinked account", { discordId: TESSA, membership: "MAIN" }],
+    ["a membership that is neither Main nor Affiliate", { discordId: MARA, membership: "NONE" }],
+    ["no membership at all", { discordId: MARA }],
+  ])("changes nothing for %s", async (_, fields) => {
+    const before = allRows();
+
+    expect(await post(actions.changeMembership, fields)).toBe("/admin");
+    expect(allRows()).toEqual(before);
+  });
+});
