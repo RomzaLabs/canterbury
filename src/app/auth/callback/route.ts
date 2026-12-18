@@ -17,9 +17,9 @@ import { getDb } from "@/db";
  * Where Discord returns the visitor after /auth/login.
  *
  * A login that went through is recorded, gets a session cookie and lands on
- * the front page. Anything else lands on /?login=failed with nothing saved
- * and no session: the visitor cancelled, Discord reported an error, the state
- * did not match, or the exchange failed.
+ * the front page. Anything else lands there too, with nothing saved and no
+ * session: the visitor cancelled, Discord reported an error, the state did
+ * not match, or the exchange failed.
  */
 export async function GET(request: NextRequest) {
   // `next build` tries to prerender a GET handler. This stops it there, so a
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
   await io();
 
   const app = appUrl();
-  const failed = () => leave(new URL("/?login=failed", app));
+  const failed = () => leave(new URL("/", app));
 
   const check = checkCallback(
     request.nextUrl.searchParams,
