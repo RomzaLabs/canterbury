@@ -5,5 +5,8 @@
  */
 export * from "./button";
 export * from "./card";
+export * from "./choice";
+export * from "./field";
+export * from "./form-message";
 export * from "./frame";
 export * from "./table";

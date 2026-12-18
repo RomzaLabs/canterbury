@@ -2,7 +2,16 @@ import { describe, expect, it } from "vitest";
 import type { Db } from "@/db";
 import { users, type Membership } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
-import { findByDiscordId, listMembers, listUnlinked, recordLogin } from "./users";
+import {
+  addByDiscordId,
+  findByDiscordId,
+  linkUser,
+  listMembers,
+  listUnlinked,
+  recordLogin,
+  setMembership,
+  unlinkUser,
+} from "./users";
 
 const MARA = "123456789012345678";
 const JONAS = "234567890123456789";
@@ -14,22 +23,28 @@ const now = new Date("2026-12-16T12:00:00Z");
 /** Minutes after `firstSeen`, for login times that differ. */
 const minutes = (n: number) => new Date(firstSeen.getTime() + n * 60_000);
 
-/** Adds a row as an admin or a login would leave it. Each gets a Discord ID of its own. */
+/**
+ * Adds a row as an admin or a login would leave it, and returns its Discord
+ * ID. Each gets an ID of its own.
+ */
 function addUser(
   db: Db,
   row: { name: string; handle?: string; membership?: Membership; lastLoginAt?: Date },
-): void {
+): string {
   const count = db.select().from(users).all().length;
+  const discordId = `5${String(count).padStart(17, "0")}`;
   db.insert(users)
     .values({
-      discordId: `5${String(count).padStart(17, "0")}`,
+      discordId,
       discordName: row.name,
       rsiHandle: row.handle,
       membership: row.membership ?? "NONE",
       createdAt: firstSeen,
       lastLoginAt: row.lastLoginAt,
+      linkedAt: row.membership === undefined ? undefined : linked,
     })
     .run();
+  return discordId;
 }
 
 describe("recordLogin", () => {
@@ -247,5 +262,348 @@ describe("listMembers", () => {
     addUser(db, { name: "Tessa", lastLoginAt: minutes(1) });
 
     expect(listMembers(db)).toEqual([]);
+  });
+});
+
+describe("linkUser", () => {
+  it("sets the handle, the membership and when it was linked", () => {
+    const db = createTestDb();
+    const tessa = addUser(db, { name: "Tessa", lastLoginAt: minutes(1) });
+
+    const result = linkUser(
+      db,
+      { discordId: tessa, handle: "Tess_Okoro", membership: "AFFILIATE" },
+      now,
+    );
+
+    expect(result).toMatchObject({ ok: true, user: { discordId: tessa, rsiHandle: "Tess_Okoro" } });
+    expect(findByDiscordId(db, tessa)).toMatchObject({
+      discordName: "Tessa",
+      rsiHandle: "Tess_Okoro",
+      membership: "AFFILIATE",
+      linkedAt: now,
+      lastLoginAt: minutes(1),
+    });
+  });
+
+  it("links as a main member when asked to", () => {
+    const db = createTestDb();
+    const tessa = addUser(db, { name: "Tessa" });
+
+    linkUser(db, { discordId: tessa, handle: "Tess_Okoro", membership: "MAIN" }, now);
+
+    expect(findByDiscordId(db, tessa)?.membership).toBe("MAIN");
+  });
+
+  it("trims the handle", () => {
+    const db = createTestDb();
+    const tessa = addUser(db, { name: "Tessa" });
+
+    linkUser(db, { discordId: tessa, handle: "  Tess_Okoro\t", membership: "AFFILIATE" }, now);
+
+    expect(findByDiscordId(db, tessa)?.rsiHandle).toBe("Tess_Okoro");
+  });
+
+  it.each(["", "   "])("returns empty for the blank handle %j and links nobody", (handle) => {
+    const db = createTestDb();
+    const tessa = addUser(db, { name: "Tessa" });
+
+    const result = linkUser(db, { discordId: tessa, handle, membership: "AFFILIATE" }, now);
+
+    expect(result).toEqual({ ok: false, error: "empty" });
+    expect(findByDiscordId(db, tessa)).toMatchObject({ membership: "NONE", rsiHandle: null });
+  });
+
+  it("returns taken, with the holder, for a handle another member has", () => {
+    const db = createTestDb();
+    const mara = addUser(db, { name: "Mara", handle: "Corvid_Halloran", membership: "MAIN" });
+    const tessa = addUser(db, { name: "Tessa" });
+
+    const result = linkUser(
+      db,
+      { discordId: tessa, handle: "Corvid_Halloran", membership: "AFFILIATE" },
+      now,
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: "taken",
+      holder: { discordId: mara, discordName: "Mara" },
+    });
+    expect(findByDiscordId(db, tessa)).toMatchObject({ membership: "NONE", rsiHandle: null });
+  });
+
+  it("returns taken whatever the letter case", () => {
+    const db = createTestDb();
+    addUser(db, { name: "Mara", handle: "Corvid_Halloran", membership: "MAIN" });
+    const tessa = addUser(db, { name: "Tessa" });
+
+    const result = linkUser(
+      db,
+      { discordId: tessa, handle: "corvid_HALLORAN", membership: "AFFILIATE" },
+      now,
+    );
+
+    expect(result).toMatchObject({ ok: false, error: "taken" });
+  });
+
+  it("links a handle that only an unlinked account has kept", () => {
+    const db = createTestDb();
+    addUser(db, { name: "Mara", handle: "Corvid_Halloran" });
+    const tessa = addUser(db, { name: "Tessa" });
+
+    const result = linkUser(
+      db,
+      { discordId: tessa, handle: "Corvid_Halloran", membership: "AFFILIATE" },
+      now,
+    );
+
+    expect(result).toMatchObject({ ok: true });
+    expect(findByDiscordId(db, tessa)?.membership).toBe("AFFILIATE");
+  });
+
+  it("links the same account again, with its own handle in another letter case", () => {
+    const db = createTestDb();
+    const mara = addUser(db, { name: "Mara", handle: "Corvid_Halloran", membership: "MAIN" });
+
+    const result = linkUser(
+      db,
+      { discordId: mara, handle: "corvid_halloran", membership: "AFFILIATE" },
+      now,
+    );
+
+    expect(result).toMatchObject({ ok: true });
+    expect(findByDiscordId(db, mara)).toMatchObject({
+      rsiHandle: "corvid_halloran",
+      membership: "AFFILIATE",
+      linkedAt: now,
+    });
+  });
+
+  it("returns missing for an account that has no row, and adds none", () => {
+    const db = createTestDb();
+
+    const result = linkUser(db, { discordId: MARA, handle: "MaraL", membership: "MAIN" }, now);
+
+    expect(result).toEqual({ ok: false, error: "missing" });
+    expect(db.select().from(users).all()).toEqual([]);
+  });
+
+  it("leaves every other account as it was", () => {
+    const db = createTestDb();
+    const mara = addUser(db, { name: "Mara", handle: "Corvid_Halloran", membership: "MAIN" });
+    const tessa = addUser(db, { name: "Tessa" });
+
+    linkUser(db, { discordId: tessa, handle: "Tess_Okoro", membership: "AFFILIATE" }, now);
+
+    expect(findByDiscordId(db, mara)).toMatchObject({
+      rsiHandle: "Corvid_Halloran",
+      membership: "MAIN",
+      linkedAt: linked,
+    });
+  });
+});
+
+describe("unlinkUser", () => {
+  it("removes member status and keeps the row and its handle", () => {
+    const db = createTestDb();
+    const mara = addUser(db, {
+      name: "Mara",
+      handle: "Corvid_Halloran",
+      membership: "MAIN",
+      lastLoginAt: minutes(5),
+    });
+
+    unlinkUser(db, mara);
+
+    expect(findByDiscordId(db, mara)).toMatchObject({
+      discordName: "Mara",
+      rsiHandle: "Corvid_Halloran",
+      membership: "NONE",
+      lastLoginAt: minutes(5),
+    });
+    expect(db.select().from(users).all()).toHaveLength(1);
+  });
+
+  it("frees the handle for someone else", () => {
+    const db = createTestDb();
+    const mara = addUser(db, { name: "Mara", handle: "Corvid_Halloran", membership: "MAIN" });
+    const tessa = addUser(db, { name: "Tessa" });
+
+    unlinkUser(db, mara);
+    const result = linkUser(
+      db,
+      { discordId: tessa, handle: "Corvid_Halloran", membership: "AFFILIATE" },
+      now,
+    );
+
+    expect(result).toMatchObject({ ok: true });
+    expect(listMembers(db).map((user) => user.discordName)).toEqual(["Tessa"]);
+  });
+
+  it("leaves every other member as they were", () => {
+    const db = createTestDb();
+    const mara = addUser(db, { name: "Mara", handle: "Corvid_Halloran", membership: "MAIN" });
+    const kell = addUser(db, { name: "Kell", handle: "Ashgrove_Kell", membership: "MAIN" });
+
+    unlinkUser(db, mara);
+
+    expect(findByDiscordId(db, kell)?.membership).toBe("MAIN");
+  });
+});
+
+describe("setMembership", () => {
+  it("makes a main member an affiliate, and an affiliate a main member", () => {
+    const db = createTestDb();
+    const kell = addUser(db, { name: "Kell", handle: "Ashgrove_Kell", membership: "MAIN" });
+    const owen = addUser(db, { name: "Owen", handle: "DustyManifest", membership: "AFFILIATE" });
+
+    setMembership(db, kell, "AFFILIATE");
+    setMembership(db, owen, "MAIN");
+
+    expect(findByDiscordId(db, kell)?.membership).toBe("AFFILIATE");
+    expect(findByDiscordId(db, owen)?.membership).toBe("MAIN");
+  });
+
+  it("keeps the handle and when the member was linked", () => {
+    const db = createTestDb();
+    const kell = addUser(db, { name: "Kell", handle: "Ashgrove_Kell", membership: "MAIN" });
+
+    setMembership(db, kell, "AFFILIATE");
+
+    expect(findByDiscordId(db, kell)).toMatchObject({
+      rsiHandle: "Ashgrove_Kell",
+      linkedAt: linked,
+    });
+  });
+
+  it("leaves every other member as they were", () => {
+    const db = createTestDb();
+    const kell = addUser(db, { name: "Kell", handle: "Ashgrove_Kell", membership: "MAIN" });
+    const jun = addUser(db, { name: "Jun", handle: "Fennimore_J", membership: "MAIN" });
+
+    setMembership(db, kell, "AFFILIATE");
+
+    expect(findByDiscordId(db, jun)?.membership).toBe("MAIN");
+  });
+
+  it("does not make a member of an unlinked account", () => {
+    const db = createTestDb();
+    const tessa = addUser(db, { name: "Tessa" });
+
+    setMembership(db, tessa, "MAIN");
+
+    expect(findByDiscordId(db, tessa)?.membership).toBe("NONE");
+  });
+});
+
+describe("addByDiscordId", () => {
+  it("creates a member who has no name yet and has never logged in", () => {
+    const db = createTestDb();
+
+    const result = addByDiscordId(
+      db,
+      { discordId: MARA, handle: "Corvid_Halloran", membership: "AFFILIATE" },
+      now,
+    );
+
+    expect(result).toMatchObject({ ok: true, user: { discordId: MARA } });
+    expect(findByDiscordId(db, MARA)).toMatchObject({
+      discordName: null,
+      rsiHandle: "Corvid_Halloran",
+      membership: "AFFILIATE",
+      createdAt: now,
+      lastLoginAt: null,
+      linkedAt: now,
+    });
+  });
+
+  it("links the row of an account that has already logged in, and adds none", () => {
+    const db = createTestDb();
+    recordLogin(db, { discordId: MARA, discordName: "Mara Lindqvist" }, firstSeen);
+
+    addByDiscordId(db, { discordId: MARA, handle: "Corvid_Halloran", membership: "MAIN" }, now);
+
+    expect(db.select().from(users).all()).toHaveLength(1);
+    expect(findByDiscordId(db, MARA)).toMatchObject({
+      discordName: "Mara Lindqvist",
+      rsiHandle: "Corvid_Halloran",
+      membership: "MAIN",
+      createdAt: firstSeen,
+      lastLoginAt: firstSeen,
+    });
+  });
+
+  it("trims the handle", () => {
+    const db = createTestDb();
+
+    addByDiscordId(db, { discordId: MARA, handle: " Corvid_Halloran ", membership: "MAIN" }, now);
+
+    expect(findByDiscordId(db, MARA)?.rsiHandle).toBe("Corvid_Halloran");
+  });
+
+  it.each([
+    ["17 digits", "12345678901234567"],
+    ["20 digits", "12345678901234567890"],
+  ])("takes an ID of %s", (_, discordId) => {
+    const db = createTestDb();
+
+    const result = addByDiscordId(db, { discordId, handle: "MaraL", membership: "MAIN" }, now);
+
+    expect(result).toMatchObject({ ok: true });
+  });
+
+  it.each([
+    ["16 digits", "1234567890123456"],
+    ["21 digits", "123456789012345678901"],
+    ["a letter among the digits", "12345678901234567a"],
+    ["a space after the digits", "123456789012345678 "],
+    ["nothing", ""],
+  ])("returns bad-id for %s and adds no row", (_, discordId) => {
+    const db = createTestDb();
+
+    const result = addByDiscordId(db, { discordId, handle: "MaraL", membership: "MAIN" }, now);
+
+    expect(result).toEqual({ ok: false, error: "bad-id" });
+    expect(db.select().from(users).all()).toEqual([]);
+  });
+
+  it("returns empty for a blank handle and adds no row", () => {
+    const db = createTestDb();
+
+    const result = addByDiscordId(db, { discordId: MARA, handle: " ", membership: "MAIN" }, now);
+
+    expect(result).toEqual({ ok: false, error: "empty" });
+    expect(db.select().from(users).all()).toEqual([]);
+  });
+
+  it("returns taken, with the holder, for another member's handle and adds no row", () => {
+    const db = createTestDb();
+    const kell = addUser(db, { name: "Kell", handle: "Ashgrove_Kell", membership: "MAIN" });
+
+    const result = addByDiscordId(
+      db,
+      { discordId: MARA, handle: "ashgrove_kell", membership: "AFFILIATE" },
+      now,
+    );
+
+    expect(result).toMatchObject({ ok: false, error: "taken", holder: { discordId: kell } });
+    expect(findByDiscordId(db, MARA)).toBeUndefined();
+  });
+
+  it("lets a later login fill the name and keep the membership", () => {
+    const db = createTestDb();
+    addByDiscordId(db, { discordId: MARA, handle: "Corvid_Halloran", membership: "MAIN" }, linked);
+
+    recordLogin(db, { discordId: MARA, discordName: "Mara Lindqvist" }, now);
+
+    expect(db.select().from(users).all()).toHaveLength(1);
+    expect(findByDiscordId(db, MARA)).toMatchObject({
+      discordName: "Mara Lindqvist",
+      rsiHandle: "Corvid_Halloran",
+      membership: "MAIN",
+      lastLoginAt: now,
+      linkedAt: linked,
+    });
   });
 });

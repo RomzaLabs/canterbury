@@ -23,6 +23,23 @@ export const UNLINKED = {
   neverLoggedIn: "Never logged in",
 } as const;
 
+/** The form on each unlinked row, and the same two controls on the add form. */
+export const LINK = {
+  handle: "RSI handle",
+  /** An example of the format, not a real handle. */
+  handlePlaceholder: "Handle_As_On_RSI",
+  membership: "Membership",
+  main: "Main",
+  affiliate: "Affiliate",
+  submit: "Link",
+} as const;
+
+/** Main or Affiliate, as the Membership choice posts and labels them. */
+export const MEMBERSHIP_OPTIONS = [
+  { value: "MAIN", label: LINK.main },
+  { value: "AFFILIATE", label: LINK.affiliate },
+];
+
 /** Everyone an admin has linked to an RSI handle. */
 export const MEMBERS = {
   title: (count: number) => `Members // ${count}`,
@@ -32,7 +49,46 @@ export const MEMBERS = {
   membership: "Membership",
   main: "Main",
   affiliate: "Affiliate",
+  actions: "Actions",
+  makeAffiliate: "Make affiliate",
+  makeMain: "Make main",
+  unlink: "Unlink",
   note: "Unlinking removes member status and keeps the person’s record. Link them again at any time.",
+} as const;
+
+/** The form that makes a member of someone who has not logged in yet. */
+export const ADD = {
+  title: "Add by Discord ID",
+  intro: "For setting someone up before their first login.",
+  id: "Discord ID",
+  idPlaceholder: "17 to 19 digits",
+  submit: "Add",
+} as const;
+
+/**
+ * What the page says after a form is posted. Each has a label, the word or
+ * two that names the state, and a sentence.
+ */
+export const MESSAGES = {
+  linked: {
+    label: "Linked",
+    /** `name` is the Discord name, or `idLabel` for someone who never logged in. */
+    text: (name: string, handle: string, membership: "MAIN" | "AFFILIATE") =>
+      `${name} is now ${membership === "MAIN" ? "a main member" : "an affiliate"} as ${handle}. Unlink them below if that was a mistake.`,
+  },
+  taken: {
+    label: "Already linked",
+    text: (handle: string, holder: string) =>
+      `${handle} belongs to ${holder}. Check the roster for the right handle, or unlink ${holder} first.`,
+  },
+  empty: {
+    label: "Handle needed",
+    text: "Type the RSI handle as it appears on the roster.",
+  },
+  badId: {
+    label: "Check the ID",
+    text: "A Discord ID is 17 to 19 digits.",
+  },
 } as const;
 
 /** A member's public page on RSI. */

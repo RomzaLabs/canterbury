@@ -1,6 +1,6 @@
 # canterbury
 
-Version 0.7.0
+Version 0.8.0
 
 Pur N' Kleen: a worker-owned Star Citizen hauling co-op.
 
@@ -50,24 +50,26 @@ CI runs `lint`, `format:check`, `typecheck`, `test` and `build` on every pull re
 
 ## Layout
 
-| Path                        | Holds                                                                             |
-| --------------------------- | --------------------------------------------------------------------------------- |
-| `src/app`                   | Pages and route handlers                                                          |
-| `src/app/content.ts`        | Every word and link on the front page and the not-found page                      |
-| `src/app/admin/content.ts`  | Every word and link on the admin page                                             |
-| `src/proxy.ts`              | Answers `/admin` with a 404 for everyone but an admin                             |
-| `src/core`                  | Logic shared by the website and the Discord bot                                   |
-| `src/auth`                  | Discord login: the session cookie, the state check and who is logged in           |
-| `src/db`                    | Schema, connection, the migration runner and the seed                             |
-| `src/components/evangelion` | EVA-UI as the shadcn CLI installed it, plus two font weights in `fonts.ts`        |
-| `src/components/pnk`        | The component kit: Button, Frame, Card and Table, as the design system names them |
-| `src/components/site`       | The header and footer every page shares                                           |
-| `src/components/front-page` | The card and frame of the front page                                              |
-| `src/components/not-found`  | The requested address line of the not-found page                                  |
-| `src/components/admin`      | The admin page and its two lists                                                  |
-| `drizzle`                   | Generated SQL migrations                                                          |
-| `scripts/start.sh`          | Container entrypoint: restore, then run under Litestream                          |
-| `scripts/seed.ts`           | What `pnpm db:seed` runs                                                          |
+| Path                        | Holds                                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `src/app`                   | Pages and route handlers                                                                                     |
+| `src/app/content.ts`        | Every word and link on the front page and the not-found page                                                 |
+| `src/app/admin/content.ts`  | Every word and link on the admin page                                                                        |
+| `src/app/admin/actions.ts`  | The Server Actions the admin page's forms post to                                                            |
+| `src/app/admin/notice.ts`   | What an action leaves in the query string for the admin page to say                                          |
+| `src/proxy.ts`              | Answers `/admin` with a 404 for everyone but an admin                                                        |
+| `src/core`                  | Logic shared by the website and the Discord bot                                                              |
+| `src/auth`                  | Discord login: the session cookie, the state check and who is logged in                                      |
+| `src/db`                    | Schema, connection, the migration runner and the seed                                                        |
+| `src/components/evangelion` | EVA-UI as the shadcn CLI installed it, plus two font weights in `fonts.ts`                                   |
+| `src/components/pnk`        | The component kit, as the design system names it: Button, Card, Choice, Field, Form Message, Frame and Table |
+| `src/components/site`       | The header and footer every page shares                                                                      |
+| `src/components/front-page` | The card and frame of the front page                                                                         |
+| `src/components/not-found`  | The requested address line of the not-found page                                                             |
+| `src/components/admin`      | The admin page: its two lists and the form that adds someone by Discord ID                                   |
+| `drizzle`                   | Generated SQL migrations                                                                                     |
+| `scripts/start.sh`          | Container entrypoint: restore, then run under Litestream                                                     |
+| `scripts/seed.ts`           | What `pnpm db:seed` runs                                                                                     |
 
 ## Changing the schema
 
@@ -168,9 +170,22 @@ On a phone with the Discord app installed, Discord may hand the approval to the 
 
 ## The admin page
 
-`/admin` lists the Discord accounts waiting to be linked and the current members. It is read-only for now.
+`/admin` lists the Discord accounts waiting to be linked and the current members. It is where a Discord account becomes a member: nobody can do that for themselves.
 
 Only an admin can open it: someone whose Discord ID is in `ADMIN_DISCORD_IDS`. Being an admin is separate from being a member. Everyone else, logged in or not, gets the same 404 page as any unknown address, and an admin sees an "Admin" link in the header.
+
+### What an admin can do
+
+Check the [RSI roster](https://robertsspaceindustries.com/en/orgs/PNK/members) first. The RSI org page decides who is a member, and the site holds a hand-checked copy.
+
+- **Link** an unlinked account: type its RSI handle, choose Main or Affiliate, and press "Link". The person sees "Member" on their next page load.
+- **Make affiliate** or **Make main** switches a member between the two.
+- **Unlink** takes member status away. The account goes back to the unlinked list and keeps its handle, so it can be linked again, and the handle is free for another account.
+- **Add by Discord ID** sets someone up before their first login. Their name appears once they log in.
+
+A handle belongs to one member at a time, whatever its letter case. Linking a handle that another member holds is refused, with that member's name.
+
+Every form is plain HTML that posts to a Server Action in `src/app/admin/actions.ts`, so the page works with JavaScript off. Each action checks for an admin again before it does anything.
 
 ### Trying it locally
 
