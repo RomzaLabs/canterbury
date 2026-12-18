@@ -1,7 +1,14 @@
+import { notFound } from "next/navigation";
 import { ADMIN } from "@/app/admin/content";
+import { getViewer } from "@/auth/current";
 import { Button } from "@/components/pnk";
+import { listMembers, listUnlinked } from "@/core/users";
+import { getDb } from "@/db";
 import { MembersFrame } from "./members-frame";
 import { UnlinkedFrame } from "./unlinked-frame";
+
+/** How many unlinked accounts the page shows: the most recent logins. */
+const UNLINKED_LIMIT = 25;
 
 type Unlinked = Parameters<typeof UnlinkedFrame>[0]["users"];
 type Members = Parameters<typeof MembersFrame>[0]["members"];
@@ -44,4 +51,20 @@ export function AdminScreenView({ unlinked, members }: { unlinked: Unlinked; mem
       </div>
     </main>
   );
+}
+
+/**
+ * The admin screen for the person behind this request, or the not-found page
+ * for anyone who is not an admin. It reads the session and the database, so it
+ * must sit inside `<Suspense>`.
+ *
+ * The proxy has already turned everyone else away with a real 404. This checks
+ * again, so the lists never depend on the proxy alone.
+ */
+export async function AdminScreen() {
+  const viewer = await getViewer();
+  if (!viewer?.admin) notFound();
+
+  const db = getDb();
+  return <AdminScreenView unlinked={listUnlinked(db, UNLINKED_LIMIT)} members={listMembers(db)} />;
 }
