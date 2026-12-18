@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { ADMIN, MESSAGES } from "@/app/admin/content";
-import { ADD_FORM, type ResolvedNotice } from "@/app/admin/notice";
+import { ADD_FORM, readNotice, resolveNotice, type ResolvedNotice } from "@/app/admin/notice";
 import { getViewer } from "@/auth/current";
 import { Button, FormMessage } from "@/components/pnk";
 import { listMembers, listUnlinked } from "@/core/users";
@@ -121,11 +121,25 @@ export function AdminScreenView({
  *
  * The proxy has already turned everyone else away with a real 404. This checks
  * again, so the lists never depend on the proxy alone.
+ *
+ * `searchParams` is the page's query string, where the last admin action left
+ * its notice. It is read after the admin check, and its names are looked up in
+ * the database, so the message is true at the time the page is drawn.
  */
-export async function AdminScreen() {
+export async function AdminScreen({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const viewer = await getViewer();
   if (!viewer?.admin) notFound();
 
   const db = getDb();
-  return <AdminScreenView unlinked={listUnlinked(db, UNLINKED_LIMIT)} members={listMembers(db)} />;
+  return (
+    <AdminScreenView
+      unlinked={listUnlinked(db, UNLINKED_LIMIT)}
+      members={listMembers(db)}
+      notice={resolveNotice(db, readNotice(await searchParams))}
+    />
+  );
 }
