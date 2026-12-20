@@ -19,4 +19,12 @@ describe("the header", () => {
     const logo = `<img [^>]*alt="${inAttribute(HEADER.logoAlt)}"[^>]*>`;
     expect(html()).toMatch(new RegExp(`<a [^>]*href="/"[^>]*>${logo}</a>`));
   });
+
+  it("links the name to the home page, inside its heading", () => {
+    expect(html()).toMatch(new RegExp(`<h1[^>]*><a [^>]*href="/"[^>]*>${HEADER.name}</a></h1>`));
+  });
+
+  it("links nothing else to the home page", () => {
+    expect(html().match(/<a [^>]*href="\/"/g)).toHaveLength(2);
+  });
 });
