@@ -26,13 +26,24 @@ describe("Button", () => {
     );
   });
 
-  it.each(["primary", "secondary", "emergency", "link"] as const)(
+  it.each(["primary", "secondary", "emergency", "link", "plain"] as const)(
     "writes the %s variant to data-variant",
     (variant) => {
       const html = renderToStaticMarkup(<Button variant={variant}>Go</Button>);
       expect(html).toContain(`data-variant="${variant}"`);
     },
   );
+
+  it("leaves the content of a plain link looking as it did", () => {
+    const html = renderToStaticMarkup(
+      <Button variant="plain" href="/">
+        <span>Home</span>
+      </Button>,
+    );
+    expect(html).toMatch(/^<a [^>]*href="\/"[^>]*><span>Home<\/span><\/a>$/);
+    expect(html).not.toContain("eu-btn");
+    expect(html).not.toContain("underline");
+  });
 
   it("disables a button natively", () => {
     const html = renderToStaticMarkup(<Button disabled>Link</Button>);
