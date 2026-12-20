@@ -9,11 +9,13 @@ import type { HTMLAttributes, ReactNode } from "react";
  * - `secondary`: every other action.
  * - `emergency`: an action that removes or voids something.
  * - `link`: the text link, for inline and footer links and quiet row actions.
+ * - `plain`: a link around content that has its own look, such as the logo and
+ *   the name in the header. It adds nothing to that look.
  *
  * Design system: project/components/Button/README.md.
  */
 
-export type ButtonVariant = "primary" | "secondary" | "emergency" | "link";
+export type ButtonVariant = "primary" | "secondary" | "emergency" | "link" | "plain";
 
 export interface ButtonProps extends Omit<HTMLAttributes<HTMLElement>, "children"> {
   variant?: ButtonVariant;
@@ -36,7 +38,7 @@ const BOXED =
   "eu-btn min-h-11 no-underline [box-shadow:none]! motion-reduce:active:transform-none!";
 
 /** What a boxed variant changes beyond EVA-UI's own `data-variant` styles. */
-const BOXED_VARIANT: Record<Exclude<ButtonVariant, "link">, string> = {
+const BOXED_VARIANT: Record<Exclude<ButtonVariant, "link" | "plain">, string> = {
   primary: "",
   secondary: "",
   // EVA-UI's dark label on a red fill is too faint to read.
@@ -55,6 +57,8 @@ const LINK_ENABLED =
 const LINK_DISABLED = "cursor-not-allowed text-(--eu-muted)";
 
 function classesFor(variant: ButtonVariant, disabled: boolean): string {
+  // Its content keeps the look it has. The shell's focus outline still applies.
+  if (variant === "plain") return "";
   if (variant === "link") return `${LINK} ${disabled ? LINK_DISABLED : LINK_ENABLED}`;
   const changes = disabled ? BOXED_DISABLED : BOXED_VARIANT[variant];
   return changes ? `${BOXED} ${changes}` : BOXED;
@@ -72,7 +76,7 @@ export function Button({
   const classes = classesFor(variant, disabled);
   const shared = {
     ...rest,
-    className: className ? `${classes} ${className}` : classes,
+    className: [classes, className].filter(Boolean).join(" ") || undefined,
     "data-variant": variant,
   };
 
