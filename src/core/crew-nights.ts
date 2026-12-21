@@ -24,3 +24,11 @@ export function currentNight(db: Db, now: Date): CrewNight | undefined {
     .limit(1)
     .get();
 }
+
+/**
+ * The night with the latest start, however long ago it was, or undefined when
+ * none has ever been announced. The announce form prefills from it.
+ */
+export function lastNight(db: Db): CrewNight | undefined {
+  return db.select().from(crewNights).orderBy(desc(crewNights.startsAt)).limit(1).get();
+}
