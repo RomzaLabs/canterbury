@@ -73,3 +73,33 @@ export function clockReading(startsAt: Date, now: Date): ClockReading {
     ],
   };
 }
+
+/**
+ * Calls `onTick` each time the reading for a night that starts at `startsAt`
+ * changes, which is once a minute, and returns the way to stop. The minutes
+ * are counted from the night's start, not from the wall clock, so a tick
+ * lands when the digits are due to change.
+ *
+ * Before the start a reading holds through its whole minute and changes a
+ * millisecond after it, so each wait runs one millisecond past the minute.
+ * Every wait is worked out again from the clock, so a late timer, as in a
+ * background tab, does not push the later ticks back.
+ */
+export function everyMinute(startsAt: Date, onTick: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout>;
+
+  const wait = () => {
+    const untilStart = startsAt.getTime() - Date.now();
+    // How long until the time to the start, or since it, is a whole number of minutes.
+    const toWholeMinute = ((untilStart % MINUTE_MS) + MINUTE_MS) % MINUTE_MS;
+    const delay = untilStart > 0 ? toWholeMinute + 1 : toWholeMinute || MINUTE_MS;
+
+    timer = setTimeout(() => {
+      onTick();
+      wait();
+    }, delay);
+  };
+
+  wait();
+  return () => clearTimeout(timer);
+}
