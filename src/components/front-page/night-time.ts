@@ -39,3 +39,37 @@ export function localWhen(startsAt: Date, timeZone?: string): LocalWhen {
     time: `${part(clock, "hour")}:${part(clock, "minute")} ${part(clock, "dayPeriod")} ${part(clock, "timeZoneName")}`,
   };
 }
+
+/** What the Countdown shows at one moment. */
+export interface ClockReading {
+  /**
+   * False while the clock counts down to the night's start. True from the
+   * start on, when it counts up, as a launch clock does after T-0.
+   */
+  started: boolean;
+  /** Days, hours and minutes, two digits each. */
+  groups: [string, string, string];
+}
+
+const MINUTE_MS = 60 * 1000;
+
+/**
+ * The clock for a night that starts at `startsAt`, read at `now`: the time
+ * left before the start, and the time since it afterwards. Both round down to
+ * the whole minute, so the last minute before the start reads zero.
+ */
+export function clockReading(startsAt: Date, now: Date): ClockReading {
+  const untilStart = startsAt.getTime() - now.getTime();
+  const started = untilStart <= 0;
+  const minutes = Math.floor(Math.abs(untilStart) / MINUTE_MS);
+
+  const two = (count: number) => String(count).padStart(2, "0");
+  return {
+    started,
+    groups: [
+      two(Math.floor(minutes / (24 * 60))),
+      two(Math.floor(minutes / 60) % 24),
+      two(minutes % 60),
+    ],
+  };
+}
