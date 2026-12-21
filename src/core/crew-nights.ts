@@ -1,6 +1,14 @@
 import { desc, gt } from "drizzle-orm";
 import type { Db } from "@/db";
-import { crewNights, type CrewNight } from "@/db/schema";
+import {
+  crewNightRsvps,
+  crewNights,
+  type CrewNight,
+  type RsvpSource,
+  type RsvpStatus,
+} from "@/db/schema";
+import { isMember } from "./membership";
+import { findByDiscordId } from "./users";
 
 /**
  * Crew nights and their RSVPs. The website and the Discord endpoint both go
@@ -65,4 +73,38 @@ export function announceNight(
     .returning()
     .get();
   return { ok: true, night: added };
+}
+
+/**
+ * What an RSVP came to. Nothing is written unless it is `ok`.
+ *
+ * - `not-member`: no admin has linked this Discord account, or it has no row.
+ * - `over`: the night is not the current night.
+ */
+export type RsvpResult =
+  { ok: true } | { ok: false; error: "not-member" } | { ok: false; error: "over" };
+
+/**
+ * Records at `now` that the member with this Discord ID is in or out for a
+ * night, and where the answer came from. One answer is kept per member per
+ * night, so a new one overwrites the old.
+ *
+ * The website and a button in Discord both know the person by their Discord
+ * ID. A night ID that has no row is `over` too.
+ */
+export function setRsvp(
+  db: Db,
+  rsvp: { nightId: number; discordId: string; status: RsvpStatus; source: RsvpSource },
+  now: Date,
+): RsvpResult {
+  const user = findByDiscordId(db, rsvp.discordId);
+  if (user === undefined || !isMember(user)) return { ok: false, error: "not-member" };
+  if (currentNight(db, now)?.id !== rsvp.nightId) return { ok: false, error: "over" };
+
+  const answer = { status: rsvp.status, source: rsvp.source, updatedAt: now };
+  db.insert(crewNightRsvps)
+    .values({ nightId: rsvp.nightId, userId: user.id, ...answer })
+    .onConflictDoUpdate({ target: [crewNightRsvps.nightId, crewNightRsvps.userId], set: answer })
+    .run();
+  return { ok: true };
 }
