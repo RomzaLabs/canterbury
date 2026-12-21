@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { clockReading, localWhen } from "./night-time";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clockReading, everyMinute, localWhen } from "./night-time";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -85,5 +85,61 @@ describe("clockReading", () => {
 
   it("rounds the time since the start down to the whole minute too", () => {
     expect(readingWith(-(3 * HOUR + 59 * MINUTE + 59 * SECOND)).groups).toEqual(["00", "03", "59"]);
+  });
+});
+
+describe("everyMinute", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Starts the clock `ms` before the night and returns what it read at each tick. */
+  function readingsFrom(ms: number) {
+    vi.setSystemTime(new Date(start.getTime() - ms));
+    const readings: string[] = [];
+    const stop = everyMinute(start, () => {
+      const { started, groups } = clockReading(start, new Date());
+      readings.push(`${started ? "T+" : "T-"} ${groups.join(" ")}`);
+    });
+    return { readings, stop };
+  }
+
+  it("waits for the reading to change, however far into a minute it starts", () => {
+    const { readings } = readingsFrom(2 * MINUTE + 30 * SECOND);
+
+    vi.advanceTimersByTime(30 * SECOND);
+    expect(readings).toEqual([]);
+
+    vi.advanceTimersByTime(1);
+    expect(readings).toEqual(["T- 00 00 01"]);
+  });
+
+  it("ticks once a minute after that, each time with a new reading", () => {
+    const { readings } = readingsFrom(2 * MINUTE + 30 * SECOND);
+
+    vi.advanceTimersByTime(4 * MINUTE);
+
+    expect(readings).toEqual(["T- 00 00 01", "T- 00 00 00", "T+ 00 00 00", "T+ 00 00 01"]);
+  });
+
+  it("ticks one millisecond in when it starts on the whole minute", () => {
+    const { readings } = readingsFrom(2 * MINUTE);
+
+    vi.advanceTimersByTime(1);
+
+    expect(readings).toEqual(["T- 00 00 01"]);
+  });
+
+  it("stops when it is told to", () => {
+    const { readings, stop } = readingsFrom(2 * MINUTE + 30 * SECOND);
+    vi.advanceTimersByTime(MINUTE);
+
+    stop();
+    vi.advanceTimersByTime(5 * MINUTE);
+
+    expect(readings).toEqual(["T- 00 00 01"]);
   });
 });
