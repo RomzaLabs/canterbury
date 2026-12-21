@@ -1,8 +1,10 @@
+import { io } from "next/cache";
 import { CREW_NIGHT } from "@/app/content";
+import { getViewer } from "@/auth/current";
 import type { Viewer } from "@/auth/viewer";
 import { Frame } from "@/components/pnk";
 import { currentNight, hostName, listIn } from "@/core/crew-nights";
-import type { Db } from "@/db";
+import { getDb, type Db } from "@/db";
 import { NightClock } from "./night-clock";
 
 /**
@@ -87,6 +89,19 @@ export function CrewNightView({ night }: { night: CrewNightSummary | undefined }
       </div>
     </Frame>
   );
+}
+
+/**
+ * The panel for the person behind this request, as of now. It reads the
+ * session and the database on every request, so it must sit inside
+ * `<Suspense>`, with `CrewNightFallback` in its place until it arrives.
+ *
+ * `io()` keeps the clock and the database read out of every prerender.
+ */
+export async function CrewNight() {
+  const viewer = await getViewer();
+  await io();
+  return <CrewNightView night={readCrewNight(getDb(), new Date(), viewer)} />;
 }
 
 /**
