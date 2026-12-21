@@ -18,6 +18,20 @@ export const LOGIN = {
   notMember: "Not a member",
 } as const;
 
+/** The crew night panel at the top of the front page. */
+export const CREW_NIGHT = {
+  title: "Crew night",
+  notPosted: "The next crew night isn’t posted yet.",
+  when: "When",
+  host: "Host",
+  /** The Countdown's label before the night starts, and once it has. */
+  startsIn: "Starts in",
+  tPlus: "T plus",
+  units: ["DAYS", "HRS", "MIN"],
+  /** Comes before the number of members who are in: "In // 4". */
+  inLabel: "In",
+} as const;
+
 export const CARD = {
   title: "We do the work that keeps everyone else flying.",
   body: "Resources, trading, supply runs: the unglamorous jobs. No PvP, no mandatory ops, no drama. New or veteran, fly with the crew or run a load solo at 2am; both count. What we build belongs to the members: one member, one vote. We stay small on purpose, so you join by invitation from someone already in.",
