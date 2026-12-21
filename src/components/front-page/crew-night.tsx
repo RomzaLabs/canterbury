@@ -1,5 +1,8 @@
 import { CREW_NIGHT } from "@/app/content";
+import type { Viewer } from "@/auth/viewer";
 import { Frame } from "@/components/pnk";
+import { currentNight, hostName, listIn } from "@/core/crew-nights";
+import type { Db } from "@/db";
 import { NightClock } from "./night-clock";
 
 /**
@@ -21,6 +24,31 @@ export interface CrewNightSummary {
    * lets a member hide their org, and a public list would show it.
    */
   handles?: string[];
+}
+
+/**
+ * What the panel shows `viewer` at `now`, or undefined when the next night is
+ * not posted.
+ *
+ * Only a member is given the handles. Nobody is given a Discord ID: the list
+ * comes out of the database with them, and they stop here.
+ */
+export function readCrewNight(
+  db: Db,
+  now: Date,
+  viewer: Viewer | undefined,
+): CrewNightSummary | undefined {
+  const night = currentNight(db, now);
+  if (night === undefined) return undefined;
+
+  const members = listIn(db, night.id);
+  const summary: CrewNightSummary = {
+    startsAt: night.startsAt.toISOString(),
+    host: hostName(db, night),
+    inCount: members.length,
+  };
+  if (viewer?.member) summary.handles = members.map((member) => member.rsiHandle ?? "");
+  return summary;
 }
 
 /** The panel spans both columns of the front page's grid. */
