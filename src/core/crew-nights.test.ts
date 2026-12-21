@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Db } from "@/db";
-import { crewNights, users } from "@/db/schema";
+import { crewNightRsvps, crewNights, users, type Membership, type User } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
-import { announceNight, currentNight, lastNight } from "./crew-nights";
+import { announceNight, currentNight, lastNight, setRsvp } from "./crew-nights";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -16,18 +16,26 @@ const start = new Date("2026-12-27T03:00:00Z");
 /** The instant `ms` after `date`; before it when `ms` is negative. */
 const after = (date: Date, ms: number) => new Date(date.getTime() + ms);
 
-/** Adds an account and returns its row ID. Each gets a Discord ID of its own. */
-function addUser(db: Db): number {
+/**
+ * Adds an account and returns its row: a member when it is given a handle,
+ * unlinked otherwise. Each gets a Discord ID of its own.
+ */
+function addUser(db: Db, member: { handle?: string; membership?: Membership } = {}): User {
   const count = db.select().from(users).all().length;
   const discordId = `5${String(count).padStart(17, "0")}`;
-  return db.insert(users).values({ discordId, createdAt: firstSeen }).returning().get().id;
+  const membership = member.membership ?? (member.handle === undefined ? "NONE" : "MAIN");
+  return db
+    .insert(users)
+    .values({ discordId, rsiHandle: member.handle, membership, createdAt: firstSeen })
+    .returning()
+    .get();
 }
 
 /**
  * Adds a night straight into the table, past the rules of `announceNight`,
  * and returns its row ID. Announced a week before it starts.
  */
-function addNight(db: Db, startsAt: Date, hostUserId = addUser(db)): number {
+function addNight(db: Db, startsAt: Date, hostUserId = addUser(db).id): number {
   return db
     .insert(crewNights)
     .values({ startsAt, hostUserId, announcedAt: after(startsAt, -7 * DAY) })
@@ -94,7 +102,7 @@ describe("lastNight", () => {
 describe("announceNight", () => {
   it("adds a night with its start, its host and when it was announced", () => {
     const db = createTestDb();
-    const hostUserId = addUser(db);
+    const hostUserId = addUser(db).id;
     const now = after(start, -6 * DAY);
 
     const result = announceNight(db, { startsAt: start, hostUserId }, now);
@@ -106,7 +114,7 @@ describe("announceNight", () => {
 
   it("returns current while a night is still ahead, and adds nothing", () => {
     const db = createTestDb();
-    const hostUserId = addUser(db);
+    const hostUserId = addUser(db).id;
     addNight(db, start, hostUserId);
 
     const result = announceNight(
@@ -121,7 +129,7 @@ describe("announceNight", () => {
 
   it("returns current while a night is underway", () => {
     const db = createTestDb();
-    const hostUserId = addUser(db);
+    const hostUserId = addUser(db).id;
     addNight(db, start, hostUserId);
 
     const result = announceNight(
@@ -136,7 +144,7 @@ describe("announceNight", () => {
 
   it("adds a second night once the first is over, and keeps the first", () => {
     const db = createTestDb();
-    const hostUserId = addUser(db);
+    const hostUserId = addUser(db).id;
     addNight(db, start, hostUserId);
     const next = after(start, 7 * DAY);
 
@@ -151,12 +159,147 @@ describe("announceNight", () => {
     ["this very second", 0],
   ])("returns past for a start %s, and adds nothing", (_, ms) => {
     const db = createTestDb();
-    const hostUserId = addUser(db);
+    const hostUserId = addUser(db).id;
     const now = after(start, -6 * DAY);
 
     const result = announceNight(db, { startsAt: after(now, ms), hostUserId }, now);
 
     expect(result).toEqual({ ok: false, error: "past" });
     expect(db.select().from(crewNights).all()).toEqual([]);
+  });
+});
+
+describe("setRsvp", () => {
+  it("writes a member's answer with its source and time", () => {
+    const db = createTestDb();
+    const nightId = addNight(db, start);
+    const kell = addUser(db, { handle: "Ashgrove_Kell" });
+    const now = after(start, -DAY);
+
+    const result = setRsvp(
+      db,
+      { nightId, discordId: kell.discordId, status: "IN", source: "SITE" },
+      now,
+    );
+
+    expect(result).toEqual({ ok: true });
+    expect(db.select().from(crewNightRsvps).all()).toEqual([
+      { nightId, userId: kell.id, status: "IN", source: "SITE", updatedAt: now },
+    ]);
+  });
+
+  it("takes an affiliate's answer", () => {
+    const db = createTestDb();
+    const nightId = addNight(db, start);
+    const owen = addUser(db, { handle: "DustyManifest", membership: "AFFILIATE" });
+
+    const result = setRsvp(
+      db,
+      { nightId, discordId: owen.discordId, status: "OUT", source: "DISCORD" },
+      after(start, -DAY),
+    );
+
+    expect(result).toEqual({ ok: true });
+    expect(db.select().from(crewNightRsvps).all()).toMatchObject([
+      { userId: owen.id, status: "OUT", source: "DISCORD" },
+    ]);
+  });
+
+  it("overwrites a member's earlier answer, leaving one row", () => {
+    const db = createTestDb();
+    const nightId = addNight(db, start);
+    const { id: userId, discordId } = addUser(db, { handle: "Ashgrove_Kell" });
+    const later = after(start, -DAY);
+    setRsvp(db, { nightId, discordId, status: "IN", source: "SITE" }, after(start, -2 * DAY));
+
+    const result = setRsvp(db, { nightId, discordId, status: "OUT", source: "DISCORD" }, later);
+
+    expect(result).toEqual({ ok: true });
+    expect(db.select().from(crewNightRsvps).all()).toEqual([
+      { nightId, userId, status: "OUT", source: "DISCORD", updatedAt: later },
+    ]);
+  });
+
+  it("leaves another member's answer as it was", () => {
+    const db = createTestDb();
+    const nightId = addNight(db, start);
+    const kell = addUser(db, { handle: "Ashgrove_Kell" });
+    const jun = addUser(db, { handle: "Fennimore_J" });
+    const first = after(start, -2 * DAY);
+    setRsvp(db, { nightId, discordId: kell.discordId, status: "IN", source: "SITE" }, first);
+
+    setRsvp(
+      db,
+      { nightId, discordId: jun.discordId, status: "OUT", source: "DISCORD" },
+      after(start, -DAY),
+    );
+
+    const answers = db.select().from(crewNightRsvps).all();
+    expect(answers).toHaveLength(2);
+    expect(answers.find((answer) => answer.userId === kell.id)).toMatchObject({
+      status: "IN",
+      source: "SITE",
+      updatedAt: first,
+    });
+  });
+
+  it("returns not-member for an account no admin has linked, and writes nothing", () => {
+    const db = createTestDb();
+    const nightId = addNight(db, start);
+    const tessa = addUser(db);
+
+    const result = setRsvp(
+      db,
+      { nightId, discordId: tessa.discordId, status: "IN", source: "SITE" },
+      after(start, -DAY),
+    );
+
+    expect(result).toEqual({ ok: false, error: "not-member" });
+    expect(db.select().from(crewNightRsvps).all()).toEqual([]);
+  });
+
+  it("returns not-member for a Discord ID that has no row, and writes nothing", () => {
+    const db = createTestDb();
+    const nightId = addNight(db, start);
+
+    const result = setRsvp(
+      db,
+      { nightId, discordId: "123456789012345678", status: "IN", source: "DISCORD" },
+      after(start, -DAY),
+    );
+
+    expect(result).toEqual({ ok: false, error: "not-member" });
+    expect(db.select().from(crewNightRsvps).all()).toEqual([]);
+  });
+
+  it("returns over 4 hours after the night's start, and writes nothing", () => {
+    const db = createTestDb();
+    const nightId = addNight(db, start);
+    const { discordId } = addUser(db, { handle: "Ashgrove_Kell" });
+
+    const result = setRsvp(
+      db,
+      { nightId, discordId, status: "IN", source: "DISCORD" },
+      after(start, 4 * HOUR),
+    );
+
+    expect(result).toEqual({ ok: false, error: "over" });
+    expect(db.select().from(crewNightRsvps).all()).toEqual([]);
+  });
+
+  it("returns over for an earlier night while a later one is current", () => {
+    const db = createTestDb();
+    const earlier = addNight(db, after(start, -7 * DAY));
+    addNight(db, start);
+    const { discordId } = addUser(db, { handle: "Ashgrove_Kell" });
+
+    const result = setRsvp(
+      db,
+      { nightId: earlier, discordId, status: "IN", source: "DISCORD" },
+      after(start, -DAY),
+    );
+
+    expect(result).toEqual({ ok: false, error: "over" });
+    expect(db.select().from(crewNightRsvps).all()).toEqual([]);
   });
 });
