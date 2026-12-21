@@ -32,3 +32,37 @@ export function currentNight(db: Db, now: Date): CrewNight | undefined {
 export function lastNight(db: Db): CrewNight | undefined {
   return db.select().from(crewNights).orderBy(desc(crewNights.startsAt)).limit(1).get();
 }
+
+/**
+ * What announcing a night came to. Nothing is added unless it is `ok`.
+ *
+ * - `current`: a night is still current, and there is one at a time.
+ * - `past`: the start is not later than `now`.
+ */
+export type AnnounceResult =
+  { ok: true; night: CrewNight } | { ok: false; error: "current" } | { ok: false; error: "past" };
+
+/**
+ * Announces a night at `now`, hosted by the account with this row ID.
+ *
+ * The host must be an admin. The admin list is a variable, not a table, so
+ * the caller checks that before it calls this.
+ *
+ * The check and the write cannot be split by another request: the driver is
+ * synchronous and nothing here awaits.
+ */
+export function announceNight(
+  db: Db,
+  night: { startsAt: Date; hostUserId: number },
+  now: Date,
+): AnnounceResult {
+  if (currentNight(db, now) !== undefined) return { ok: false, error: "current" };
+  if (night.startsAt.getTime() <= now.getTime()) return { ok: false, error: "past" };
+
+  const added = db
+    .insert(crewNights)
+    .values({ startsAt: night.startsAt, hostUserId: night.hostUserId, announcedAt: now })
+    .returning()
+    .get();
+  return { ok: true, night: added };
+}
