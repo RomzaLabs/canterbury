@@ -1,11 +1,15 @@
+import { announceNight, setRsvp } from "@/core/crew-nights";
+import { findByDiscordId } from "@/core/users";
 import type { Db } from "./index";
-import { users, type Membership } from "./schema";
+import { users, type Membership, type RsvpStatus } from "./schema";
 
 /**
  * Fake accounts for a local database, so the admin page can be seen with
  * people other than the developer: the sample people of the admin design. Run
  * it with `pnpm db:seed`. It is the only way in for test accounts; there is no
  * dev-only login.
+ *
+ * The same command adds one crew night that some of them have answered.
  */
 
 interface SeedUser {
@@ -27,6 +31,9 @@ const member = (
   hoursSinceLogin: number,
 ): SeedUser => ({ discordId, name, handle, membership, hoursSinceLogin });
 
+/** Kell Ashgrove, who hosts the seeded night when no admin has a row. */
+const KELL = "500000000000000001";
+
 const PEOPLE: readonly SeedUser[] = [
   // Waiting to be linked. The last one never logged in.
   { discordId: "1187345920441128963", name: "Tessa Okoro", hoursSinceLogin: 15 },
@@ -34,7 +41,7 @@ const PEOPLE: readonly SeedUser[] = [
   { discordId: "733000111222333441" },
 
   // Members. The last one never logged in.
-  member("500000000000000001", "Kell Ashgrove", "Ashgrove_Kell", "MAIN", 2),
+  member(KELL, "Kell Ashgrove", "Ashgrove_Kell", "MAIN", 2),
   member("500000000000000002", "Mara Lindqvist", "Corvid_Halloran", "MAIN", 30),
   member("500000000000000003", "Owen Tarkington", "DustyManifest", "AFFILIATE", 70),
   member("500000000000000004", "Jun Fennimore", "Fennimore_J", "MAIN", 8),
@@ -45,9 +52,22 @@ const PEOPLE: readonly SeedUser[] = [
   { discordId: "733000111222333442", handle: "Wren_Adeyemi", membership: "AFFILIATE" },
 ];
 
+/**
+ * Who has answered the seeded night, by RSI handle. The four who are in are
+ * the ones in the crew night design.
+ */
+const ANSWERS: Readonly<Record<string, RsvpStatus>> = {
+  Ashgrove_Kell: "IN",
+  Corvid_Halloran: "IN",
+  DustyManifest: "OUT",
+  Fennimore_J: "IN",
+  Quillon_Voss: "IN",
+};
+
 const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
 /** Every fake account was first seen a month before `now`. */
-const MONTH = 30 * 24 * HOUR;
+const MONTH = 30 * DAY;
 
 /**
  * Adds the fake accounts to `db` and returns how many were new. An account
@@ -82,4 +102,36 @@ export function seedUsers(db: Db, now: Date): number {
     .run();
 
   return result.changes;
+}
+
+/**
+ * Announces one crew night, 6 days after `now`, with four of the fake members
+ * in and one out, and returns whether it did. Run `seedUsers` first.
+ *
+ * The host is the first of `adminIds` that has a row, so a developer who is an
+ * admin sees the host's panel. With no such account it is Kell Ashgrove.
+ *
+ * It goes through `announceNight`, so it adds nothing while a night is
+ * current: running it twice leaves one night.
+ */
+export function seedCrewNight(db: Db, now: Date, adminIds: ReadonlySet<string>): boolean {
+  const host = [...adminIds, KELL]
+    .map((discordId) => findByDiscordId(db, discordId))
+    .find((user) => user !== undefined);
+  if (host === undefined) return false;
+
+  const startsAt = new Date(now.getTime() + 6 * DAY);
+  const result = announceNight(db, { startsAt, hostUserId: host.id }, now);
+  if (!result.ok) return false;
+
+  for (const person of PEOPLE) {
+    const status = person.handle === undefined ? undefined : ANSWERS[person.handle];
+    if (status === undefined) continue;
+    setRsvp(
+      db,
+      { nightId: result.night.id, discordId: person.discordId, status, source: "SITE" },
+      now,
+    );
+  }
+  return true;
 }

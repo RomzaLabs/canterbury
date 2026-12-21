@@ -15,6 +15,13 @@
       "when": 1797460652233,
       "tag": "0001_users",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797823927917,
+      "tag": "0002_crew_nights",
+      "breakpoints": true
     }
   ]
 }

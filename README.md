@@ -1,6 +1,6 @@
 # canterbury
 
-Version 0.9.0
+Version 0.10.0
 
 Pur N' Kleen: a worker-owned Star Citizen hauling co-op.
 
@@ -31,20 +31,20 @@ The database is a file at `DATABASE_PATH` (`./data/canterbury.db` by default). D
 
 ## Scripts
 
-| Script              | What it does                                     |
-| ------------------- | ------------------------------------------------ |
-| `pnpm dev`          | Starts the dev server                            |
-| `pnpm build`        | Builds for production into `.next/standalone`    |
-| `pnpm start`        | Serves the production build                      |
-| `pnpm lint`         | Runs ESLint                                      |
-| `pnpm format`       | Formats every file with Prettier                 |
-| `pnpm format:check` | Fails if a file is not formatted                 |
-| `pnpm typecheck`    | Generates route types, then runs `tsc`           |
-| `pnpm test`         | Runs the Vitest suite once                       |
-| `pnpm db:generate`  | Writes a migration from changes to the schema    |
-| `pnpm db:migrate`   | Applies pending migrations to the local database |
-| `pnpm db:studio`    | Opens Drizzle Studio on the local database       |
-| `pnpm db:seed`      | Adds fake accounts to the local database         |
+| Script              | What it does                                              |
+| ------------------- | --------------------------------------------------------- |
+| `pnpm dev`          | Starts the dev server                                     |
+| `pnpm build`        | Builds for production into `.next/standalone`             |
+| `pnpm start`        | Serves the production build                               |
+| `pnpm lint`         | Runs ESLint                                               |
+| `pnpm format`       | Formats every file with Prettier                          |
+| `pnpm format:check` | Fails if a file is not formatted                          |
+| `pnpm typecheck`    | Generates route types, then runs `tsc`                    |
+| `pnpm test`         | Runs the Vitest suite once                                |
+| `pnpm db:generate`  | Writes a migration from changes to the schema             |
+| `pnpm db:migrate`   | Applies pending migrations to the local database          |
+| `pnpm db:studio`    | Opens Drizzle Studio on the local database                |
+| `pnpm db:seed`      | Adds fake accounts and a crew night to the local database |
 
 CI runs `lint`, `format:check`, `typecheck`, `test` and `build` on every pull request.
 
@@ -164,7 +164,7 @@ Check the [RSI roster](https://robertsspaceindustries.com/en/orgs/PNK/members) b
    pnpm db:seed
    ```
 
-   It adds a dozen fake accounts. Running it again adds nothing.
+   It adds a dozen fake accounts and one crew night, 6 days ahead. Running it again adds nothing until that night is over.
 
 The fake accounts are the way to test with people other than yourself; there is no dev-only login.
 
