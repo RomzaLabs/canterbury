@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { Db } from "@/db";
-import { crewNightRsvps, crewNights, users, type Membership, type User } from "@/db/schema";
+import {
+  crewNightRsvps,
+  crewNights,
+  users,
+  type Membership,
+  type RsvpStatus,
+  type User,
+} from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
-import { announceNight, currentNight, lastNight, setRsvp } from "./crew-nights";
+import { announceNight, currentNight, lastNight, listIn, setRsvp } from "./crew-nights";
+import { unlinkUser } from "./users";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -41,6 +49,13 @@ function addNight(db: Db, startsAt: Date, hostUserId = addUser(db).id): number {
     .values({ startsAt, hostUserId, announcedAt: after(startsAt, -7 * DAY) })
     .returning()
     .get().id;
+}
+
+/** Adds an answer straight into the table, past the rules of `setRsvp`. */
+function addAnswer(db: Db, nightId: number, user: User, status: RsvpStatus): void {
+  db.insert(crewNightRsvps)
+    .values({ nightId, userId: user.id, status, source: "SITE", updatedAt: firstSeen })
+    .run();
 }
 
 describe("currentNight", () => {
@@ -301,5 +316,74 @@ describe("setRsvp", () => {
 
     expect(result).toEqual({ ok: false, error: "over" });
     expect(db.select().from(crewNightRsvps).all()).toEqual([]);
+  });
+});
+
+describe("listIn", () => {
+  it("holds the members who are in, each with their handle and Discord ID", () => {
+    const db = createTestDb();
+    const nightId = addNight(db, start);
+    const kell = addUser(db, { handle: "Ashgrove_Kell" });
+    addAnswer(db, nightId, kell, "IN");
+
+    expect(listIn(db, nightId)).toEqual([
+      { rsiHandle: "Ashgrove_Kell", discordId: kell.discordId },
+    ]);
+  });
+
+  it("leaves out a member who answered that they are out", () => {
+    const db = createTestDb();
+    const nightId = addNight(db, start);
+    addAnswer(db, nightId, addUser(db, { handle: "Ashgrove_Kell" }), "IN");
+    addAnswer(db, nightId, addUser(db, { handle: "DustyManifest" }), "OUT");
+
+    expect(listIn(db, nightId).map((member) => member.rsiHandle)).toEqual(["Ashgrove_Kell"]);
+  });
+
+  it("sorts by RSI handle, whatever its letter case", () => {
+    const db = createTestDb();
+    const nightId = addNight(db, start);
+    for (const handle of ["quillon_voss", "Fennimore_J", "ashgrove_kell", "Corvid_Halloran"]) {
+      addAnswer(db, nightId, addUser(db, { handle }), "IN");
+    }
+
+    expect(listIn(db, nightId).map((member) => member.rsiHandle)).toEqual([
+      "ashgrove_kell",
+      "Corvid_Halloran",
+      "Fennimore_J",
+      "quillon_voss",
+    ]);
+  });
+
+  it("drops a member who was unlinked after answering, and keeps their answer", () => {
+    const db = createTestDb();
+    const nightId = addNight(db, start);
+    const kell = addUser(db, { handle: "Ashgrove_Kell" });
+    const jun = addUser(db, { handle: "Fennimore_J" });
+    addAnswer(db, nightId, kell, "IN");
+    addAnswer(db, nightId, jun, "IN");
+
+    unlinkUser(db, kell.discordId);
+
+    expect(listIn(db, nightId).map((member) => member.rsiHandle)).toEqual(["Fennimore_J"]);
+    expect(db.select().from(crewNightRsvps).all()).toHaveLength(2);
+  });
+
+  it("leaves out the answers to another night", () => {
+    const db = createTestDb();
+    const earlier = addNight(db, after(start, -7 * DAY));
+    const nightId = addNight(db, start);
+    addAnswer(db, earlier, addUser(db, { handle: "Ashgrove_Kell" }), "IN");
+    addAnswer(db, nightId, addUser(db, { handle: "Fennimore_J" }), "IN");
+
+    expect(listIn(db, nightId).map((member) => member.rsiHandle)).toEqual(["Fennimore_J"]);
+  });
+
+  it("is empty when nobody is in", () => {
+    const db = createTestDb();
+    const nightId = addNight(db, start);
+    addAnswer(db, nightId, addUser(db, { handle: "DustyManifest" }), "OUT");
+
+    expect(listIn(db, nightId)).toEqual([]);
   });
 });
