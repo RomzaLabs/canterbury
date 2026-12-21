@@ -18,6 +18,7 @@ const KIT_CLASSES = [
   "eu-choice",
   "eu-form-msg",
   "eu-table",
+  "eu-countdown-chassis",
 ];
 
 async function lint(file: string, source: string): Promise<string[]> {

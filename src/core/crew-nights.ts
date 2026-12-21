@@ -78,6 +78,17 @@ export function announceNight(
 }
 
 /**
+ * The name a night's host goes by: their RSI handle when they are a member,
+ * and their Discord name when no admin has linked them. An admin can announce
+ * a night without being a member, and a host can be unlinked afterwards.
+ */
+export function hostName(db: Db, night: Pick<CrewNight, "hostUserId">): string {
+  const host = db.select().from(users).where(eq(users.id, night.hostUserId)).get();
+  const name = isMember(host) ? host?.rsiHandle : host?.discordName;
+  return name ?? "";
+}
+
+/**
  * What an RSVP came to. Nothing is written unless it is `ok`.
  *
  * - `not-member`: no admin has linked this Discord account, or it has no row.

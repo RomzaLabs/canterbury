@@ -1,0 +1,117 @@
+import { io } from "next/cache";
+import { CREW_NIGHT } from "@/app/content";
+import { getViewer } from "@/auth/current";
+import type { Viewer } from "@/auth/viewer";
+import { Frame } from "@/components/pnk";
+import { currentNight, hostName, listIn } from "@/core/crew-nights";
+import { getDb, type Db } from "@/db";
+import { NightClock } from "./night-clock";
+
+/**
+ * The crew night panel: one Frame across the top of the front page. It says
+ * when the next night is, or that none is posted. It has no buttons.
+ */
+
+/** What the panel shows of a night. */
+export interface CrewNightSummary {
+  /** The start, as an ISO instant in UTC. The browser puts it in the viewer's zone. */
+  startsAt: string;
+  /** The name the host goes by. */
+  host: string;
+  /** How many members are in. */
+  inCount: number;
+  /**
+   * The RSI handles of the members who are in, in the order to list them.
+   * Left out for a viewer who is not a member, who sees the count alone: RSI
+   * lets a member hide their org, and a public list would show it.
+   */
+  handles?: string[];
+}
+
+/**
+ * What the panel shows `viewer` at `now`, or undefined when the next night is
+ * not posted.
+ *
+ * Only a member is given the handles. Nobody is given a Discord ID: the list
+ * comes out of the database with them, and they stop here.
+ */
+export function readCrewNight(
+  db: Db,
+  now: Date,
+  viewer: Viewer | undefined,
+): CrewNightSummary | undefined {
+  const night = currentNight(db, now);
+  if (night === undefined) return undefined;
+
+  const members = listIn(db, night.id);
+  const summary: CrewNightSummary = {
+    startsAt: night.startsAt.toISOString(),
+    host: hostName(db, night),
+    inCount: members.length,
+  };
+  if (viewer?.member) summary.handles = members.map((member) => member.rsiHandle ?? "");
+  return summary;
+}
+
+/** The panel spans both columns of the front page's grid. */
+const PANEL = "col-span-full min-w-0";
+
+/** One line of mono text. It keeps its height when it is empty. */
+const LINE = "min-h-[1.4em] font-mono text-[13px] leading-[1.4] text-(--eu-ink)";
+
+/** The panel for a night, or for no night when the next one is not posted. */
+export function CrewNightView({ night }: { night: CrewNightSummary | undefined }) {
+  if (night === undefined) {
+    return (
+      <Frame title={CREW_NIGHT.title} className={PANEL}>
+        <p className={LINE}>{CREW_NIGHT.notPosted}</p>
+      </Frame>
+    );
+  }
+
+  return (
+    <Frame title={CREW_NIGHT.title} className={PANEL}>
+      <div className="flex flex-col gap-3.5">
+        <NightClock startsAt={night.startsAt} host={night.host} />
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-2 border-t border-(--eu-border-soft) pt-3">
+          <span className="eu-field-label">{`${CREW_NIGHT.inLabel} // ${night.inCount}`}</span>
+          {night.handles !== undefined && night.handles.length > 0 ? (
+            <ul className="flex flex-wrap gap-x-5 gap-y-[5px]">
+              {night.handles.map((handle) => (
+                // A handle is as its member typed it, so it is not uppercased.
+                <li key={handle} className="font-mono text-[15px] leading-[1.3] text-(--eu-ink)">
+                  {handle}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </div>
+    </Frame>
+  );
+}
+
+/**
+ * The panel for the person behind this request, as of now. It reads the
+ * session and the database on every request, so it must sit inside
+ * `<Suspense>`, with `CrewNightFallback` in its place until it arrives.
+ *
+ * `io()` keeps the clock and the database read out of every prerender.
+ */
+export async function CrewNight() {
+  const viewer = await getViewer();
+  await io();
+  return <CrewNightView night={readCrewNight(getDb(), new Date(), viewer)} />;
+}
+
+/**
+ * Holds the panel's place while the night is read: the frame at the height of
+ * the not-posted state, with nothing in it. The design has no loading frame.
+ */
+export function CrewNightFallback() {
+  return (
+    <Frame title={CREW_NIGHT.title} className={PANEL}>
+      <p className={LINE} />
+    </Frame>
+  );
+}

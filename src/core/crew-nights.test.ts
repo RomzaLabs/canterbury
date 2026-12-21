@@ -9,7 +9,7 @@ import {
   type User,
 } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
-import { announceNight, currentNight, lastNight, listIn, setRsvp } from "./crew-nights";
+import { announceNight, currentNight, hostName, lastNight, listIn, setRsvp } from "./crew-nights";
 import { unlinkUser } from "./users";
 
 const HOUR = 60 * 60 * 1000;
@@ -26,15 +26,25 @@ const after = (date: Date, ms: number) => new Date(date.getTime() + ms);
 
 /**
  * Adds an account and returns its row: a member when it is given a handle,
- * unlinked otherwise. Each gets a Discord ID of its own.
+ * unlinked otherwise. Each gets a Discord ID of its own, and a Discord name
+ * when it is given one.
  */
-function addUser(db: Db, member: { handle?: string; membership?: Membership } = {}): User {
+function addUser(
+  db: Db,
+  member: { handle?: string; membership?: Membership; name?: string } = {},
+): User {
   const count = db.select().from(users).all().length;
   const discordId = `5${String(count).padStart(17, "0")}`;
   const membership = member.membership ?? (member.handle === undefined ? "NONE" : "MAIN");
   return db
     .insert(users)
-    .values({ discordId, rsiHandle: member.handle, membership, createdAt: firstSeen })
+    .values({
+      discordId,
+      discordName: member.name,
+      rsiHandle: member.handle,
+      membership,
+      createdAt: firstSeen,
+    })
     .returning()
     .get();
 }
@@ -385,5 +395,44 @@ describe("listIn", () => {
     addAnswer(db, nightId, addUser(db, { handle: "DustyManifest" }), "OUT");
 
     expect(listIn(db, nightId)).toEqual([]);
+  });
+});
+
+describe("hostName", () => {
+  /** The night under test, hosted by `host`. */
+  const nightOf = (db: Db, host: User) => ({
+    hostUserId: host.id,
+    id: addNight(db, start, host.id),
+  });
+
+  it("is the RSI handle of a host who is a member", () => {
+    const db = createTestDb();
+    const host = addUser(db, { handle: "Ashgrove_Kell", name: "Kell Ashgrove" });
+
+    expect(hostName(db, nightOf(db, host))).toBe("Ashgrove_Kell");
+  });
+
+  it("is an affiliate's RSI handle too", () => {
+    const db = createTestDb();
+    const host = addUser(db, { handle: "DustyManifest", membership: "AFFILIATE", name: "Owen" });
+
+    expect(hostName(db, nightOf(db, host))).toBe("DustyManifest");
+  });
+
+  it("is the Discord name of a host no admin has linked", () => {
+    const db = createTestDb();
+    const host = addUser(db, { name: "Tessa Okoro" });
+
+    expect(hostName(db, nightOf(db, host))).toBe("Tessa Okoro");
+  });
+
+  it("is the Discord name of a host who was unlinked, though the row keeps the handle", () => {
+    const db = createTestDb();
+    const host = addUser(db, { handle: "Ashgrove_Kell", name: "Kell Ashgrove" });
+    const night = nightOf(db, host);
+
+    unlinkUser(db, host.discordId);
+
+    expect(hostName(db, night)).toBe("Kell Ashgrove");
   });
 });
