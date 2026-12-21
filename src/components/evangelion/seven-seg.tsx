@@ -1,8 +1,11 @@
-"use client";
-
 /**
  * Custom beveled 7-segment display modeled after the Evangelion
  * Active Time Remaining (活動限界まで) countdown numerals.
+ *
+ * Changed from the file EVA-UI ships. That one draws a fixed M:SS:CC readout;
+ * this one draws one group of digits of any length, so a clock can be built
+ * from groups with a unit under each. It also has no "use client": nothing
+ * here needs the browser.
  */
 
 const DIGIT_MAP: Record<string, number> = {
@@ -70,38 +73,30 @@ function SevenSegChar({
   );
 }
 
+/** How far apart the digits of a group start. A digit is 56 wide. */
+const DIGIT_ADVANCE = 64;
+
+/** One group of digits, such as "06". A space draws a digit with nothing lit. */
 export function EvaCountdownDigits({
-  mins,
-  secs,
-  centis,
+  digits,
   className,
 }: {
-  mins: string;
-  secs: string;
-  centis: string;
+  digits: string;
   className?: string;
 }) {
-  const items = [
-    { ch: mins[0] ?? "0", x: 6, scale: 1, yOff: 0 },
-    { ch: ":", x: 66, scale: 1, yOff: 0 },
-    { ch: secs[0] ?? "0", x: 86, scale: 1, yOff: 0 },
-    { ch: secs[1] ?? "0", x: 150, scale: 1, yOff: 0 },
-    { ch: ":", x: 212, scale: 0.78, yOff: 22 },
-    { ch: centis[0] ?? "0", x: 230, scale: 0.78, yOff: 22 },
-    { ch: centis[1] ?? "0", x: 280, scale: 0.78, yOff: 22 },
-  ];
+  const chars = digits.split("");
   return (
     <svg
-      viewBox="0 0 338 104"
+      viewBox={`0 0 ${chars.length * DIGIT_ADVANCE + 2} 104`}
       className={className}
       data-bloom
-      aria-label={`${mins}:${secs}.${centis}`}
+      aria-label={digits}
       role="img"
       preserveAspectRatio="xMidYMid meet"
     >
-      <g transform="translate(8, 2) skewX(-5)">
-        {items.map((it, idx) => (
-          <SevenSegChar key={idx} {...it} />
+      <g transform="translate(10, 2) skewX(-5)">
+        {chars.map((ch, idx) => (
+          <SevenSegChar key={idx} ch={ch} x={idx * DIGIT_ADVANCE} />
         ))}
       </g>
     </svg>
