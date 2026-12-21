@@ -1,5 +1,12 @@
 import { sql } from "drizzle-orm";
-import { check, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  check,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 /**
  * Key/value settings for the app itself. It exists to prove the migration
@@ -47,3 +54,54 @@ export const users = sqliteTable(
 );
 
 export type User = typeof users.$inferSelect;
+
+/**
+ * One row per crew night an admin has announced. A night is current until 4
+ * hours after its start; `src/core/crew-nights.ts` holds that rule. Rows are
+ * never deleted, so past nights stay.
+ */
+export const crewNights = sqliteTable("crew_nights", {
+  id: integer("id").primaryKey(),
+  startsAt: integer("starts_at", { mode: "timestamp" }).notNull(),
+  /** The admin who announced it. */
+  hostUserId: integer("host_user_id")
+    .notNull()
+    .references(() => users.id),
+  announcedAt: integer("announced_at", { mode: "timestamp" }).notNull(),
+  /** Set when the bot's post to Discord succeeds. */
+  discordMessageId: text("discord_message_id"),
+});
+
+export type CrewNight = typeof crewNights.$inferSelect;
+
+export const RSVP_STATUSES = ["IN", "OUT"] as const;
+export type RsvpStatus = (typeof RSVP_STATUSES)[number];
+
+/** Where an answer came from: the website or a button in Discord. */
+export const RSVP_SOURCES = ["SITE", "DISCORD"] as const;
+export type RsvpSource = (typeof RSVP_SOURCES)[number];
+
+/**
+ * One row per member per night: their latest answer. A new answer overwrites
+ * the old one, and `OUT` keeps its row, so "answered no" differs from "has not
+ * answered".
+ */
+export const crewNightRsvps = sqliteTable(
+  "crew_night_rsvps",
+  {
+    nightId: integer("night_id")
+      .notNull()
+      .references(() => crewNights.id),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id),
+    status: text("status", { enum: RSVP_STATUSES }).notNull(),
+    source: text("source", { enum: RSVP_SOURCES }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.nightId, table.userId] }),
+    check("crew_night_rsvps_status_check", sql`${table.status} in ('IN', 'OUT')`),
+    check("crew_night_rsvps_source_check", sql`${table.source} in ('SITE', 'DISCORD')`),
+  ],
+);
