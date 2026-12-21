@@ -1,4 +1,4 @@
-import { desc, gt } from "drizzle-orm";
+import { and, desc, eq, gt, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import {
   crewNightRsvps,
@@ -6,6 +6,8 @@ import {
   type CrewNight,
   type RsvpSource,
   type RsvpStatus,
+  type User,
+  users,
 } from "@/db/schema";
 import { isMember } from "./membership";
 import { findByDiscordId } from "./users";
@@ -107,4 +109,28 @@ export function setRsvp(
     .onConflictDoUpdate({ target: [crewNightRsvps.nightId, crewNightRsvps.userId], set: answer })
     .run();
   return { ok: true };
+}
+
+/**
+ * The members who are in for a night, sorted by RSI handle whatever its letter
+ * case. Current members only: someone unlinked after answering is not listed,
+ * and their answer stays in the table.
+ *
+ * The Discord ID is there for the bot's mention. It is private: a page shows
+ * the handle and never passes the ID to a component or into markup.
+ */
+export function listIn(db: Db, nightId: number): Pick<User, "rsiHandle" | "discordId">[] {
+  return db
+    .select({ rsiHandle: users.rsiHandle, discordId: users.discordId })
+    .from(crewNightRsvps)
+    .innerJoin(users, eq(users.id, crewNightRsvps.userId))
+    .where(
+      and(
+        eq(crewNightRsvps.nightId, nightId),
+        eq(crewNightRsvps.status, "IN"),
+        ne(users.membership, "NONE"),
+      ),
+    )
+    .orderBy(sql`lower(${users.rsiHandle})`)
+    .all();
 }
