@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Db } from "@/db";
 import { crewNights, users } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
-import { currentNight, lastNight } from "./crew-nights";
+import { announceNight, currentNight, lastNight } from "./crew-nights";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -88,5 +88,75 @@ describe("lastNight", () => {
 
     expect(currentNight(db, now)).toBeUndefined();
     expect(lastNight(db)).toMatchObject({ id: latest, startsAt: start });
+  });
+});
+
+describe("announceNight", () => {
+  it("adds a night with its start, its host and when it was announced", () => {
+    const db = createTestDb();
+    const hostUserId = addUser(db);
+    const now = after(start, -6 * DAY);
+
+    const result = announceNight(db, { startsAt: start, hostUserId }, now);
+
+    const night = { startsAt: start, hostUserId, announcedAt: now, discordMessageId: null };
+    expect(result).toMatchObject({ ok: true, night });
+    expect(db.select().from(crewNights).all()).toMatchObject([night]);
+  });
+
+  it("returns current while a night is still ahead, and adds nothing", () => {
+    const db = createTestDb();
+    const hostUserId = addUser(db);
+    addNight(db, start, hostUserId);
+
+    const result = announceNight(
+      db,
+      { startsAt: after(start, 7 * DAY), hostUserId },
+      after(start, -DAY),
+    );
+
+    expect(result).toEqual({ ok: false, error: "current" });
+    expect(db.select().from(crewNights).all()).toHaveLength(1);
+  });
+
+  it("returns current while a night is underway", () => {
+    const db = createTestDb();
+    const hostUserId = addUser(db);
+    addNight(db, start, hostUserId);
+
+    const result = announceNight(
+      db,
+      { startsAt: after(start, 7 * DAY), hostUserId },
+      after(start, 4 * HOUR - 1000),
+    );
+
+    expect(result).toEqual({ ok: false, error: "current" });
+    expect(db.select().from(crewNights).all()).toHaveLength(1);
+  });
+
+  it("adds a second night once the first is over, and keeps the first", () => {
+    const db = createTestDb();
+    const hostUserId = addUser(db);
+    addNight(db, start, hostUserId);
+    const next = after(start, 7 * DAY);
+
+    const result = announceNight(db, { startsAt: next, hostUserId }, after(start, 4 * HOUR));
+
+    expect(result).toMatchObject({ ok: true, night: { startsAt: next } });
+    expect(db.select().from(crewNights).all()).toHaveLength(2);
+  });
+
+  it.each([
+    ["one second ago", -1000],
+    ["this very second", 0],
+  ])("returns past for a start %s, and adds nothing", (_, ms) => {
+    const db = createTestDb();
+    const hostUserId = addUser(db);
+    const now = after(start, -6 * DAY);
+
+    const result = announceNight(db, { startsAt: after(now, ms), hostUserId }, now);
+
+    expect(result).toEqual({ ok: false, error: "past" });
+    expect(db.select().from(crewNights).all()).toEqual([]);
   });
 });
