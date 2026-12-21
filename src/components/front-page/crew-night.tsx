@@ -1,10 +1,27 @@
 import { CREW_NIGHT } from "@/app/content";
 import { Frame } from "@/components/pnk";
+import { NightClock } from "./night-clock";
 
 /**
  * The crew night panel: one Frame across the top of the front page. It says
  * when the next night is, or that none is posted. It has no buttons.
  */
+
+/** What the panel shows of a night. */
+export interface CrewNightSummary {
+  /** The start, as an ISO instant in UTC. The browser puts it in the viewer's zone. */
+  startsAt: string;
+  /** The name the host goes by. */
+  host: string;
+  /** How many members are in. */
+  inCount: number;
+  /**
+   * The RSI handles of the members who are in, in the order to list them.
+   * Left out for a viewer who is not a member, who sees the count alone: RSI
+   * lets a member hide their org, and a public list would show it.
+   */
+  handles?: string[];
+}
 
 /** The panel spans both columns of the front page's grid. */
 const PANEL = "col-span-full min-w-0";
@@ -12,12 +29,34 @@ const PANEL = "col-span-full min-w-0";
 /** One line of mono text. It keeps its height when it is empty. */
 const LINE = "min-h-[1.4em] font-mono text-[13px] leading-[1.4] text-(--eu-ink)";
 
-export function CrewNightView({ night }: { night: undefined }) {
-  if (night !== undefined) return null;
+/** The panel for a night, or for no night when the next one is not posted. */
+export function CrewNightView({ night }: { night: CrewNightSummary | undefined }) {
+  if (night === undefined) {
+    return (
+      <Frame title={CREW_NIGHT.title} className={PANEL}>
+        <p className={LINE}>{CREW_NIGHT.notPosted}</p>
+      </Frame>
+    );
+  }
 
   return (
     <Frame title={CREW_NIGHT.title} className={PANEL}>
-      <p className={LINE}>{CREW_NIGHT.notPosted}</p>
+      <div className="flex flex-col gap-3.5">
+        <NightClock startsAt={night.startsAt} host={night.host} />
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-2 border-t border-(--eu-border-soft) pt-3">
+          <span className="eu-field-label">{`${CREW_NIGHT.inLabel} // ${night.inCount}`}</span>
+          {night.handles !== undefined && night.handles.length > 0 ? (
+            <ul className="flex flex-wrap gap-x-5 gap-y-[5px]">
+              {night.handles.map((handle) => (
+                // A handle is as its member typed it, so it is not uppercased.
+                <li key={handle} className="font-mono text-[15px] leading-[1.3] text-(--eu-ink)">
+                  {handle}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </div>
     </Frame>
   );
 }
