@@ -5,6 +5,10 @@ import { Countdown } from "./countdown";
 /** How many times `text` appears in `html`. */
 const count = (html: string, text: string) => html.split(text).length - 1;
 
+/** A segment, by its whole class. The chassis names these classes in its own. */
+const LIT = 'class="eu-7seg-on"';
+const UNLIT = 'class="eu-7seg-off"';
+
 /** The digits each group is announced as, in the order they are drawn. */
 function groupLabels(html: string): string[] {
   return [...html.matchAll(/<svg [^>]*aria-label="([^"]*)"/g)].map((match) => match[1]);
@@ -67,14 +71,14 @@ describe("Countdown", () => {
     ["0", 6],
   ])("lights the segments of %s", (digit, lit) => {
     const html = renderToStaticMarkup(<Countdown groups={[digit]} />);
-    expect(count(html, "eu-7seg-on")).toBe(lit);
-    expect(count(html, "eu-7seg-off")).toBe(7 - lit);
+    expect(count(html, LIT)).toBe(lit);
+    expect(count(html, UNLIT)).toBe(7 - lit);
   });
 
   it("draws a blank digit as seven unlit segments", () => {
     const html = renderToStaticMarkup(<Countdown groups={["  "]} />);
-    expect(count(html, "eu-7seg-on")).toBe(0);
-    expect(count(html, "eu-7seg-off")).toBe(14);
+    expect(count(html, LIT)).toBe(0);
+    expect(count(html, UNLIT)).toBe(14);
   });
 
   it("keeps a class it is given", () => {
