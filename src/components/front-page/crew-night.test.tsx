@@ -1,6 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CrewNightFallback, CrewNightView } from "./crew-night";
+import { announceNight, setRsvp } from "@/core/crew-nights";
+import { findByDiscordId, linkUser, recordLogin } from "@/core/users";
+import type { Db } from "@/db";
+import type { RsvpStatus } from "@/db/schema";
+import { createTestDb } from "@/db/test-db";
+import { CrewNightFallback, CrewNightView, readCrewNight } from "./crew-night";
 
 /** The night in the design, as the panel is given it. */
 const NIGHT = { startsAt: "2026-12-27T03:00:00.000Z", host: "Rommel", inCount: 4 };
@@ -91,5 +96,87 @@ describe("the crew night panel", () => {
     );
     expect(html).toContain(">In // 0<");
     expect(html).not.toContain("<ul");
+  });
+});
+
+describe("readCrewNight", () => {
+  const HOUR = 60 * 60 * 1000;
+  const start = new Date("2026-12-27T03:00:00Z");
+  /** Six days before the night, when it is announced and read. */
+  const now = new Date(start.getTime() - 6 * 24 * HOUR);
+
+  const MEMBER = { name: "Mara Lindqvist", member: true, admin: false };
+  const GUEST = { name: "Tessa Okoro", member: false, admin: false };
+  const UNLINKED_ADMIN = { name: "Deshawn Pruitt", member: false, admin: true };
+
+  /** Adds an account that has logged in, as a member when it is given a handle. */
+  function addUser(db: Db, discordId: string, discordName: string, handle?: string): string {
+    recordLogin(db, { discordId, discordName }, now);
+    if (handle !== undefined) linkUser(db, { discordId, handle, membership: "MAIN" }, now);
+    return discordId;
+  }
+
+  /**
+   * A database with the night in the design: Rommel hosts, four members are
+   * in, in an order that is not the alphabet's, and one cannot make it.
+   */
+  function seeded(): Db {
+    const db = createTestDb();
+    const host = addUser(db, "400000000000000001", "Rommel Rico", "Rommel");
+    const answers: Array<[string, string, string, RsvpStatus]> = [
+      ["500000000000000007", "Annika Voss", "Quillon_Voss", "IN"],
+      ["500000000000000004", "Jun Fennimore", "Fennimore_J", "IN"],
+      ["500000000000000001", "Kell Ashgrove", "Ashgrove_Kell", "IN"],
+      ["500000000000000003", "Owen Tarkington", "DustyManifest", "OUT"],
+      ["500000000000000002", "Mara Lindqvist", "Corvid_Halloran", "IN"],
+    ];
+
+    const hostUserId = findByDiscordId(db, host)?.id ?? 0;
+    const announced = announceNight(db, { startsAt: start, hostUserId }, now);
+    if (!announced.ok) throw new Error(announced.error);
+
+    for (const [discordId, name, handle, status] of answers) {
+      addUser(db, discordId, name, handle);
+      setRsvp(db, { nightId: announced.night.id, discordId, status, source: "SITE" }, now);
+    }
+    return db;
+  }
+
+  it("is undefined when no night is posted", () => {
+    expect(readCrewNight(createTestDb(), now, MEMBER)).toBeUndefined();
+  });
+
+  it("is undefined once the night is over, 4 hours after its start", () => {
+    expect(readCrewNight(seeded(), new Date(start.getTime() + 4 * HOUR), MEMBER)).toBeUndefined();
+  });
+
+  it("gives a member the start, the host, the count and the handles in alphabetical order", () => {
+    expect(readCrewNight(seeded(), now, MEMBER)).toEqual({
+      startsAt: "2026-12-27T03:00:00.000Z",
+      host: "Rommel",
+      inCount: 4,
+      handles: ["Ashgrove_Kell", "Corvid_Halloran", "Fennimore_J", "Quillon_Voss"],
+    });
+  });
+
+  it.each([
+    ["a logged-out visitor", undefined],
+    ["a logged-in account that is not a member", GUEST],
+    ["an admin who is not a member", UNLINKED_ADMIN],
+  ])("gives %s the count and no handles", (_who, viewer) => {
+    const night = readCrewNight(seeded(), now, viewer);
+
+    expect(night).toEqual({ startsAt: "2026-12-27T03:00:00.000Z", host: "Rommel", inCount: 4 });
+    expect(JSON.stringify(night)).not.toContain("Ashgrove_Kell");
+  });
+
+  it("never holds a Discord ID, which is private", () => {
+    const night = readCrewNight(seeded(), now, MEMBER);
+
+    expect(JSON.stringify(night)).not.toMatch(/\d{17,20}/);
+  });
+
+  it("still shows the night while it is underway", () => {
+    expect(readCrewNight(seeded(), new Date(start.getTime() + HOUR), undefined)?.inCount).toBe(4);
   });
 });
