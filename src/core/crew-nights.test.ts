@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Db } from "@/db";
 import { crewNights, users } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
-import { currentNight } from "./crew-nights";
+import { currentNight, lastNight } from "./crew-nights";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -70,5 +70,23 @@ describe("currentNight", () => {
     addNight(db, after(start, -7 * DAY));
 
     expect(currentNight(db, after(start, -DAY))?.id).toBe(later);
+  });
+});
+
+describe("lastNight", () => {
+  it("is undefined when no night has been announced", () => {
+    const db = createTestDb();
+
+    expect(lastNight(db)).toBeUndefined();
+  });
+
+  it("returns the latest night, however long ago it was", () => {
+    const db = createTestDb();
+    const latest = addNight(db, start);
+    addNight(db, after(start, -7 * DAY));
+    const now = after(start, 60 * DAY);
+
+    expect(currentNight(db, now)).toBeUndefined();
+    expect(lastNight(db)).toMatchObject({ id: latest, startsAt: start });
   });
 });
