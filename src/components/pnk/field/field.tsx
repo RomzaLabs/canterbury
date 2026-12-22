@@ -4,6 +4,7 @@ import { FormMessage } from "../form-message";
 /**
  * Field: the one text field. An uppercase label, a single line of input and,
  * when something is wrong, a red border with a Form Message directly under it.
+ * A hint is one muted line in the same place, when nothing is wrong.
  *
  * - Every field has a visible label. A placeholder is an example of the
  *   format, never the label.
@@ -12,8 +13,8 @@ import { FormMessage } from "../form-message";
  * - The error says what to do next, not only what went wrong.
  *
  * It posts with its form and needs no JavaScript, so it takes `defaultValue`
- * only. The design system's `value` with `onChange`, `hint`, `disabled` and
- * `readOnly` are not built here: no form uses them yet.
+ * only. The design system's `value` with `onChange`, `disabled` and `readOnly`
+ * are not built here: no form uses them yet.
  *
  * The label and the input's border are EVA-UI's Input. The 44px height, the
  * fill, the type size and the error treatment are Pur N' Kleen's.
@@ -30,6 +31,8 @@ export interface FieldProps {
   defaultValue?: string;
   /** An example of the format, as in "Handle_As_On_RSI". */
   placeholder?: string;
+  /** One line about what goes in the field, as in "Your time, PST." An error takes its place. */
+  hint?: ReactNode;
   /** What is wrong and what to do next. It turns the border red. */
   error?: ReactNode;
   /** The word or two that names the error, as in "Already linked". */
@@ -58,12 +61,15 @@ const INPUT_VALID = "hover:border-(--eu-accent)! focus-visible:border-(--eu-acce
 /** In error the border is a frame line in red, and stays red. */
 const INPUT_INVALID = "border-2! border-(--eu-alert)!";
 
+const HINT = "eu-field-hint m-0 font-mono text-[11px] leading-[1.4] text-(--eu-muted)";
+
 export function Field({
   label,
   name,
   id,
   defaultValue,
   placeholder,
+  hint,
   error,
   errorLabel,
   mono = true,
@@ -73,6 +79,7 @@ export function Field({
   const ownId = useId();
   const inputId = id ?? ownId;
   const invalid = error != null;
+  const hinted = !invalid && hint != null;
   const messageId = `${inputId}-msg`;
 
   return (
@@ -99,12 +106,17 @@ export function Field({
         spellCheck={false}
         data-mono={mono ? "true" : undefined}
         aria-invalid={invalid ? true : undefined}
-        aria-describedby={invalid ? messageId : undefined}
+        aria-describedby={invalid || hinted ? messageId : undefined}
       />
       {invalid ? (
         <FormMessage tone="error" id={messageId} label={errorLabel}>
           {error}
         </FormMessage>
+      ) : null}
+      {hinted ? (
+        <p id={messageId} className={HINT}>
+          {hint}
+        </p>
       ) : null}
     </div>
   );
