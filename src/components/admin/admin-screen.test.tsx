@@ -43,6 +43,18 @@ describe("the admin screen", () => {
     expect(html).toMatch(/<a [^>]*data-variant="link"[^>]*>Check the RSI roster<\/a>/);
   });
 
+  it("links to the announce form as a text link, after the roster's", () => {
+    const announce = /<a [^>]*>(?=Announce crew night<\/a>)/.exec(html)?.[0] ?? "";
+
+    expect(announce).toContain('href="/admin/crew-night"');
+    expect(announce).toContain('data-variant="link"');
+    expect(html.indexOf("Check the RSI roster")).toBeLessThan(html.indexOf("Announce crew night"));
+  });
+
+  it("has that link once: the frames do not repeat it", () => {
+    expect(html.match(/Announce crew night/g)).toHaveLength(1);
+  });
+
   it("shows the unlinked accounts, then the members, then the way to add someone by ID", () => {
     const members = html.indexOf("Members // 1");
     const add = html.indexOf("Add by Discord ID");
