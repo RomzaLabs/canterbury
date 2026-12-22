@@ -25,6 +25,7 @@ Pur N' Kleen's reusable components are in `src/components/pnk`, one folder per c
 - If the component is missing, add it to the kit and to the design system. Never build it inside a page.
 - A component lives in a folder named after it, in lower case: `card/card.tsx`, its test `card/card.test.tsx` and `card/index.ts`, which exports it. List the folder in `src/components/pnk/index.ts`.
 - Components that the EVA-UI registry installs as files (Stat Tile, Status Plate) stay in `src/components/evangelion`. Use them directly.
-- A kit component is a Server Component with no client-side JavaScript. Style it with Tailwind utilities on its EVA-UI class, with values from the design system's `project/components/bundle.css`.
+- A kit component is a Server Component with no client-side JavaScript, unless its control cannot work without it. `DatePicker` is the one client component.
+- Style a kit component with Tailwind utilities on its EVA-UI class, with values from the design system's `project/components/bundle.css`.
 - EVA-UI's stylesheet is not in a cascade layer, so it beats a Tailwind utility wherever both set a property. Give a utility the `!` modifier when its value has to win.
 - `pnpm lint` rejects the kit's EVA-UI classes (`eu-btn`, `eu-sync-head`, `eu-episode-card`, `eu-input`, `eu-choice`, `eu-form-msg`, `eu-table`, `eu-countdown-chassis`) outside those two folders. When a component joins the kit, add its class to `KIT_CLASS` in `eslint.config.mjs`.
