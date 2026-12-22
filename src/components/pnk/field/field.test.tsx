@@ -96,6 +96,38 @@ describe("Field", () => {
     });
   });
 
+  describe("with a hint", () => {
+    const html = render({ id: "t0", defaultValue: "19:00", hint: "Your time, PST." });
+
+    it("shows it as one line directly under the input", () => {
+      expect(html).toMatch(/<input [^>]*\/><p [^>]*>Your time, PST\.<\/p><\/div>$/);
+    });
+
+    it("points the input at the hint, so it is read out with the field", () => {
+      const described = inputAttribute(html, "aria-describedby");
+
+      expect(described).toBeTruthy();
+      expect(html).toMatch(new RegExp(`<p [^>]*id="${described}"[^>]*>Your time, PST\\.</p>`));
+    });
+
+    it("is not an error: no alert and no invalid marks", () => {
+      expect(html).not.toContain('role="alert"');
+      expect(html).not.toContain("data-invalid");
+      expect(html).not.toContain("aria-invalid");
+    });
+
+    it("gives way to an error, which says what to do next", () => {
+      const wrong = render({
+        hint: "Your time, PST.",
+        errorLabel: "Check the time",
+        error: "Write the time as 19:00, on the 24-hour clock.",
+      });
+
+      expect(wrong).not.toContain("Your time, PST.");
+      expect(wrong).toMatch(/<p [^>]*data-tone="error"[^>]*><b [^>]*>Check the time<\/b>/);
+    });
+  });
+
   it("has no message and no invalid marks without an error", () => {
     const html = render();
 
