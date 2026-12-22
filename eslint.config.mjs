@@ -5,11 +5,11 @@ import prettier from "eslint-config-prettier/flat";
 
 /*
  * The EVA-UI classes that the kit in src/components/pnk wraps: Button, Frame
- * and Card, then Field, Choice and Form Message, then Table, then Countdown.
- * Matched as a whole class name, so eu-input-group, eu-choice-opt and
- * eu-table-wrap are not caught.
+ * and Card, then Field, Choice and Form Message, then Table, then Countdown,
+ * then Date Picker. Matched as a whole class name, so eu-input-group,
+ * eu-choice-opt, eu-table-wrap and eu-date-cal are not caught.
  */
-const KIT_CLASS = String.raw`(?<![\w-])eu-(btn|sync-head|episode-card|input|choice|form-msg|table|countdown-chassis)(?![\w-])`;
+const KIT_CLASS = String.raw`(?<![\w-])eu-(btn|sync-head|episode-card|input|choice|form-msg|table|countdown-chassis|date)(?![\w-])`;
 const KIT_CLASS_MESSAGE =
   "This EVA-UI class belongs to a kit component. Use the component from src/components/pnk; if it is missing, add it there. See AGENTS.md.";
 
