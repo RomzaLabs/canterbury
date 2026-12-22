@@ -1,7 +1,7 @@
 /**
- * What the Date Picker's calendar shows. A day here is a `YYYY-MM-DD` string:
- * a calendar day with no time zone. Two of them compare as text, so the
- * earlier day is the smaller string.
+ * What the Date Picker's calendar shows, and what the picker holds between
+ * renders. A day here is a `YYYY-MM-DD` string: a calendar day with no time
+ * zone. Two of them compare as text, so the earlier day is the smaller string.
  *
  * Nothing here reads the clock. UTC is used only to count weekdays and the
  * days in a month, so the viewer's time zone never shifts a day.
@@ -107,4 +107,54 @@ export function canPageBack(month: Month, min?: string): boolean {
   return (
     month.year > earliest.year || (month.year === earliest.year && month.month > earliest.month)
   );
+}
+
+/** What the Date Picker holds between renders. */
+export interface PickerState {
+  /** The chosen day. */
+  value: string;
+  open: boolean;
+  /** The month the calendar shows. */
+  view: Month;
+}
+
+export type PickerAction =
+  /** The picker's own button was pressed. */
+  | { type: "toggle" }
+  /** A day button was pressed. */
+  | { type: "pick"; day: string }
+  /** Prev or Next was pressed. */
+  | { type: "step"; by: 1 | -1 }
+  /** Escape was pressed. */
+  | { type: "close" };
+
+/** The state a picker starts in: closed, unless a preview asks for it open. */
+export function initialPicker(start: { defaultValue: string; defaultOpen?: boolean }): PickerState {
+  return {
+    value: start.defaultValue,
+    open: start.defaultOpen ?? false,
+    view: monthOf(start.defaultValue),
+  };
+}
+
+/**
+ * The picker's next state. Picking a day closes it. Escape closes it without
+ * a change. It always opens on the chosen day's month, wherever the calendar
+ * was paged to before.
+ */
+export function pickerReducer(state: PickerState, action: PickerAction): PickerState {
+  switch (action.type) {
+    case "toggle":
+      return state.open
+        ? { ...state, open: false }
+        : { ...state, open: true, view: monthOf(state.value) };
+    case "pick":
+      return { ...state, value: action.day, open: false };
+    case "step": {
+      const months = state.view.year * 12 + state.view.month + action.by;
+      return { ...state, view: { year: Math.floor(months / 12), month: months % 12 } };
+    }
+    case "close":
+      return { ...state, open: false };
+  }
 }
