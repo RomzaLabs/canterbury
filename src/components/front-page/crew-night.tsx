@@ -1,15 +1,17 @@
 import { io } from "next/cache";
+import { ANNOUNCE, ANNOUNCE_URL } from "@/app/admin/crew-night/content";
 import { CREW_NIGHT } from "@/app/content";
 import { getViewer } from "@/auth/current";
 import type { Viewer } from "@/auth/viewer";
-import { Frame } from "@/components/pnk";
+import { Button, Frame } from "@/components/pnk";
 import { currentNight, hostName, listIn } from "@/core/crew-nights";
 import { getDb, type Db } from "@/db";
 import { NightClock } from "./night-clock";
 
 /**
  * The crew night panel: one Frame across the top of the front page. It says
- * when the next night is, or that none is posted. It has no buttons.
+ * when the next night is, or that none is posted. Its one button is the
+ * admin's way to the announce form, while no night is posted.
  */
 
 /** What the panel shows of a night. */
@@ -59,12 +61,30 @@ const PANEL = "col-span-full min-w-0";
 /** One line of mono text. It keeps its height when it is empty. */
 const LINE = "min-h-[1.4em] font-mono text-[13px] leading-[1.4] text-(--eu-ink)";
 
-/** The panel for a night, or for no night when the next one is not posted. */
-export function CrewNightView({ night }: { night: CrewNightSummary | undefined }) {
+/**
+ * The panel for a night, or for no night when the next one is not posted.
+ * `admin` adds the way to the announce form beside the not-posted sentence.
+ */
+export function CrewNightView({
+  night,
+  admin = false,
+}: {
+  night: CrewNightSummary | undefined;
+  admin?: boolean;
+}) {
   if (night === undefined) {
     return (
       <Frame title={CREW_NIGHT.title} className={PANEL}>
-        <p className={LINE}>{CREW_NIGHT.notPosted}</p>
+        {admin ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
+            <p className={LINE}>{CREW_NIGHT.notPosted}</p>
+            <Button variant="secondary" href={ANNOUNCE_URL}>
+              {ANNOUNCE.link}
+            </Button>
+          </div>
+        ) : (
+          <p className={LINE}>{CREW_NIGHT.notPosted}</p>
+        )}
       </Frame>
     );
   }
@@ -101,7 +121,7 @@ export function CrewNightView({ night }: { night: CrewNightSummary | undefined }
 export async function CrewNight() {
   const viewer = await getViewer();
   await io();
-  return <CrewNightView night={readCrewNight(getDb(), new Date(), viewer)} />;
+  return <CrewNightView night={readCrewNight(getDb(), new Date(), viewer)} admin={viewer?.admin} />;
 }
 
 /**

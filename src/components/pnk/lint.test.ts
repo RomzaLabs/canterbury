@@ -19,6 +19,7 @@ const KIT_CLASSES = [
   "eu-form-msg",
   "eu-table",
   "eu-countdown-chassis",
+  "eu-date",
 ];
 
 async function lint(file: string, source: string): Promise<string[]> {
@@ -60,6 +61,7 @@ describe("kit classes outside the kit", { timeout: 30_000 }, () => {
     "eu-field-label",
     "eu-sync",
     "eu-table-wrap",
+    "eu-date-cal",
   ])("allows %s, which only looks like one", async (name) => {
     expect(await lint("src/app/sample/page.tsx", withClass(name))).toEqual([]);
   });

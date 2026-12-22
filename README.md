@@ -1,6 +1,6 @@
 # canterbury
 
-Version 0.11.0
+Version 0.12.0
 
 Pur N' Kleen: a worker-owned Star Citizen hauling co-op.
 
@@ -154,6 +154,14 @@ Only an admin can open it: someone whose Discord ID is in `ADMIN_DISCORD_IDS`. B
 
 Check the [RSI roster](https://robertsspaceindustries.com/en/orgs/PNK/members) before linking anyone. The RSI org page decides who is a member, and the site holds a hand-checked copy.
 
+### Announcing a crew night
+
+`/admin/crew-night` announces the next crew night. An admin picks a date, types a time on their own clock and becomes the host. The front page then shows the night to everyone in their own time zone.
+
+- The form needs JavaScript: the browser turns the date and the time into a UTC instant, because the server does not know the admin's time zone.
+- A night cannot be edited or cancelled once it is announced.
+- There is one night at a time. While one is current, which lasts until 4 hours after its start, the page has no form.
+
 ### Trying it locally
 
 1. Put your own Discord ID in `ADMIN_DISCORD_IDS` in `.env` and restart `pnpm dev`.
@@ -164,7 +172,7 @@ Check the [RSI roster](https://robertsspaceindustries.com/en/orgs/PNK/members) b
    pnpm db:seed
    ```
 
-   It adds a dozen fake accounts and one crew night, 6 days ahead. Running it again adds nothing until that night is over.
+   It adds a dozen fake accounts and one crew night, 6 days ahead. Running it again adds nothing until that night is over. Until then `/admin/crew-night` has no form either.
 
 The fake accounts are the way to test with people other than yourself; there is no dev-only login.
 

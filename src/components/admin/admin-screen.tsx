@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { ADMIN, MESSAGES } from "@/app/admin/content";
+import { ANNOUNCE, ANNOUNCE_URL } from "@/app/admin/crew-night/content";
 import { ADD_FORM, readNotice, resolveNotice, type ResolvedNotice } from "@/app/admin/notice";
 import { getViewer } from "@/auth/current";
 import { Button, FormMessage } from "@/components/pnk";
@@ -48,8 +49,9 @@ function addError(notice: ResolvedNotice | undefined): AddError | undefined {
 }
 
 /**
- * The admin page: its title, the way to the RSI roster, the two lists with
- * their actions, and the form that adds someone by Discord ID.
+ * The admin page: its title, the ways to the RSI roster and to the announce
+ * form, the two lists with their actions, and the form that adds someone by
+ * Discord ID.
  *
  * `notice` is what the last posted form left to say. A link that went through
  * is confirmed above the lists. A form that was not accepted says why under
@@ -83,9 +85,14 @@ export function AdminScreenView({
               {ADMIN.intro}
             </p>
           </div>
-          <Button variant="link" href={ADMIN.rosterUrl}>
-            {ADMIN.roster}
-          </Button>
+          <div className="flex flex-wrap items-center gap-x-5">
+            <Button variant="link" href={ADMIN.rosterUrl}>
+              {ADMIN.roster}
+            </Button>
+            <Button variant="link" href={ANNOUNCE_URL}>
+              {ANNOUNCE.link}
+            </Button>
+          </div>
         </div>
         {notice?.kind === "linked" ? (
           <FormMessage tone="ok" label={MESSAGES.linked.label}>

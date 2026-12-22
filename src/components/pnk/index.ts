@@ -7,6 +7,7 @@ export * from "./button";
 export * from "./card";
 export * from "./choice";
 export * from "./countdown";
+export * from "./date-picker";
 export * from "./field";
 export * from "./form-message";
 export * from "./frame";
