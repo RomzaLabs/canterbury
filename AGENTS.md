@@ -28,4 +28,4 @@ Pur N' Kleen's reusable components are in `src/components/pnk`, one folder per c
 - A kit component is a Server Component with no client-side JavaScript, unless its control cannot work without it. `DatePicker` is the one client component.
 - Style a kit component with Tailwind utilities on its EVA-UI class, with values from the design system's `project/components/bundle.css`.
 - EVA-UI's stylesheet is not in a cascade layer, so it beats a Tailwind utility wherever both set a property. Give a utility the `!` modifier when its value has to win.
-- `pnpm lint` rejects the kit's EVA-UI classes (`eu-btn`, `eu-sync-head`, `eu-episode-card`, `eu-input`, `eu-choice`, `eu-form-msg`, `eu-table`, `eu-countdown-chassis`) outside those two folders. When a component joins the kit, add its class to `KIT_CLASS` in `eslint.config.mjs`.
+- `pnpm lint` rejects the kit's EVA-UI classes (`eu-btn`, `eu-sync-head`, `eu-episode-card`, `eu-input`, `eu-choice`, `eu-form-msg`, `eu-table`, `eu-countdown-chassis`, `eu-date`) outside those two folders. When a component joins the kit, add its class to `KIT_CLASS` in `eslint.config.mjs`.
