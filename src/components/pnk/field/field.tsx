@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { FormMessage } from "../form-message";
+import { FIELD, HINT, INPUT, INPUT_INVALID, INPUT_MONO, INPUT_VALID, INPUT_WORDS } from "./classes";
 
 /**
  * Field: the one text field. An uppercase label, a single line of input and,
@@ -42,26 +43,6 @@ export interface FieldProps {
   inputMode?: "text" | "numeric";
   className?: string;
 }
-
-/*
- * EVA-UI's stylesheet is not in a cascade layer, so it beats Tailwind's
- * utilities wherever both set a property. Each `!` below marks a value that
- * has to win over `.eu-field` or `.eu-input`.
- */
-
-const FIELD = "eu-field min-w-0 gap-2!";
-
-/** EVA-UI's input, 44px tall and square, on the surface fill. */
-const INPUT =
-  "eu-input m-0 min-h-11 appearance-none rounded-none bg-(--eu-surface)! px-3! py-0! text-[15px]! leading-none! placeholder:text-(--eu-muted) placeholder:opacity-100";
-const INPUT_MONO = "tracking-normal tabular-nums";
-const INPUT_WORDS = "font-telop! tracking-[0.02em]";
-/** The border turns gold under the pointer and with the focus outline. */
-const INPUT_VALID = "hover:border-(--eu-accent)! focus-visible:border-(--eu-accent)!";
-/** In error the border is a frame line in red, and stays red. */
-const INPUT_INVALID = "border-2! border-(--eu-alert)!";
-
-const HINT = "eu-field-hint m-0 font-mono text-[11px] leading-[1.4] text-(--eu-muted)";
 
 export function Field({
   label,
