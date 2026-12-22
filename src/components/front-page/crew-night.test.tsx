@@ -38,6 +38,43 @@ describe("the crew night panel", () => {
     });
   });
 
+  describe("with no night posted, for an admin", () => {
+    const html = renderToStaticMarkup(<CrewNightView night={undefined} admin />);
+
+    /** The way to the announce form, as its opening tag. */
+    const announce = /<a [^>]*>(?=Announce crew night<\/a>)/.exec(html)?.[0] ?? "";
+
+    it("still says the next night is not posted", () => {
+      expect(html).toMatch(/<p [^>]*>The next crew night isn’t posted yet\.<\/p>/);
+    });
+
+    it("offers the way to announce one, as a secondary button beside the sentence", () => {
+      expect(announce).toContain('href="/admin/crew-night"');
+      expect(announce).toContain('data-variant="secondary"');
+      expect(html.indexOf("posted yet")).toBeLessThan(html.indexOf("Announce crew night"));
+    });
+
+    it("is the panel's only link", () => {
+      expect(html.match(/<a /g)).toHaveLength(1);
+    });
+  });
+
+  it("offers nobody else the way to announce a night", () => {
+    expect(renderToStaticMarkup(<CrewNightView night={undefined} />)).not.toContain("<a ");
+    expect(renderToStaticMarkup(<CrewNightView night={undefined} admin={false} />)).not.toContain(
+      "Announce",
+    );
+  });
+
+  it("does not offer it to an admin once a night is posted", () => {
+    const html = renderToStaticMarkup(
+      <CrewNightView night={{ ...NIGHT, handles: HANDLES }} admin />,
+    );
+
+    expect(html).not.toContain("Announce");
+    expect(html).not.toContain("/admin/crew-night");
+  });
+
   describe("while it loads", () => {
     const html = renderToStaticMarkup(<CrewNightFallback />);
 
