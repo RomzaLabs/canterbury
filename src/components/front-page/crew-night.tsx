@@ -30,14 +30,20 @@ export interface CrewNightSummary {
    * lets a member hide their org, and a public list would show it.
    */
   handles?: string[];
+  /**
+   * Whether the viewer is in. Not having answered and "can't make it" are both
+   * false. Left out for a viewer who is not a member, who cannot answer.
+   */
+  viewerIn?: boolean;
 }
 
 /**
  * What the panel shows `viewer` at `now`, or undefined when the next night is
  * not posted.
  *
- * Only a member is given the handles. Nobody is given a Discord ID: the list
- * comes out of the database with them, and they stop here.
+ * Only a member is given the handles and whether they are in themselves.
+ * Nobody is given a Discord ID: the list comes out of the database with them,
+ * and they stop here.
  */
 export function readCrewNight(
   db: Db,
@@ -54,7 +60,10 @@ export function readCrewNight(
     host: hostName(db, night),
     inCount: members.length,
   };
-  if (viewer?.member) summary.handles = members.map((member) => member.rsiHandle ?? "");
+  if (viewer?.member) {
+    summary.handles = members.map((member) => member.rsiHandle ?? "");
+    summary.viewerIn = members.some((member) => member.id === viewer.userId);
+  }
   return summary;
 }
 
