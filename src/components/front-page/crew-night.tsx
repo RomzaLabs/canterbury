@@ -16,6 +16,8 @@ import { NightClock } from "./night-clock";
 
 /** What the panel shows of a night. */
 export interface CrewNightSummary {
+  /** The night's row ID. An answer names the night it is for. */
+  id: number;
   /** The start, as an ISO instant in UTC. The browser puts it in the viewer's zone. */
   startsAt: string;
   /** The name the host goes by. */
@@ -47,6 +49,7 @@ export function readCrewNight(
 
   const members = listIn(db, night.id);
   const summary: CrewNightSummary = {
+    id: night.id,
     startsAt: night.startsAt.toISOString(),
     host: hostName(db, night),
     inCount: members.length,

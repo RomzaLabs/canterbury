@@ -8,7 +8,7 @@ import { createTestDb } from "@/db/test-db";
 import { CrewNightFallback, CrewNightView, readCrewNight } from "./crew-night";
 
 /** The night in the design, as the panel is given it. */
-const NIGHT = { startsAt: "2026-12-27T03:00:00.000Z", host: "Rommel", inCount: 4 };
+const NIGHT = { id: 7, startsAt: "2026-12-27T03:00:00.000Z", host: "Rommel", inCount: 4 };
 const HANDLES = ["Ashgrove_Kell", "Corvid_Halloran", "Fennimore_J", "Quillon_Voss"];
 
 /** The handles in the list of who is in, in the order they are drawn. */
