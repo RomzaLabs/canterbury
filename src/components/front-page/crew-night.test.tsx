@@ -142,9 +142,9 @@ describe("readCrewNight", () => {
   /** Six days before the night, when it is announced and read. */
   const now = new Date(start.getTime() - 6 * 24 * HOUR);
 
-  const MEMBER = { name: "Mara Lindqvist", member: true, admin: false };
-  const GUEST = { name: "Tessa Okoro", member: false, admin: false };
-  const UNLINKED_ADMIN = { name: "Deshawn Pruitt", member: false, admin: true };
+  const MEMBER = { userId: 101, name: "Mara Lindqvist", member: true, admin: false };
+  const GUEST = { userId: 102, name: "Tessa Okoro", member: false, admin: false };
+  const UNLINKED_ADMIN = { userId: 103, name: "Deshawn Pruitt", member: false, admin: true };
 
   /** Adds an account that has logged in, as a member when it is given a handle. */
   function addUser(db: Db, discordId: string, discordName: string, handle?: string): string {
