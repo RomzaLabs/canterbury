@@ -1,11 +1,16 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { announceNight, currentNight, setRsvp } from "@/core/crew-nights";
 import { findByDiscordId, linkUser, recordLogin } from "@/core/users";
 import type { Db } from "@/db";
 import type { RsvpStatus } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
 import { CrewNightFallback, CrewNightView, readCrewNight } from "./crew-night";
+
+vi.mock("@/app/actions", async () => {
+  const { namedAction } = await import("@/components/admin/test-actions");
+  return { imIn: namedAction("imIn"), cantMakeIt: namedAction("cantMakeIt") };
+});
 
 /** The night in the design, as the panel is given it. */
 const NIGHT = { id: 7, startsAt: "2026-12-27T03:00:00.000Z", host: "Rommel", inCount: 4 };
@@ -15,6 +20,20 @@ const HANDLES = ["Ashgrove_Kell", "Corvid_Halloran", "Fennimore_J", "Quillon_Vos
 function listed(html: string): string[] {
   return [...html.matchAll(/<li [^>]*>([^<]*)<\/li>/g)].map((match) => match[1]);
 }
+
+/** The forms in the panel: where each posts, what it posts and its button. */
+const forms = (html: string) =>
+  [...html.matchAll(/<form [^>]*action="([^"]*)"[^>]*>(.*?)<\/form>/g)].map((form) => ({
+    action: form[1],
+    fields: Object.fromEntries(
+      [...form[2].matchAll(/<input type="hidden" name="([^"]*)" value="([^"]*)"\/>/g)].map(
+        (field) => [field[1], field[2]],
+      ),
+    ),
+    /** The button's opening tag, then its label. */
+    tag: /<button [^>]*>/.exec(form[2])?.[0] ?? "",
+    label: /<button [^>]*>(.*?)<\/button>/.exec(form[2])?.[1],
+  }));
 
 /** The class of the one line in the frame's body. */
 const lineClass = (html: string) => /<p class="([^"]*)"/.exec(html)?.[1];
@@ -125,6 +144,80 @@ describe("the crew night panel", () => {
       expect(html).not.toContain("<ul");
       expect(html).not.toContain("<li");
     });
+  });
+
+  describe("with a night posted, for a member who is not in", () => {
+    const html = renderToStaticMarkup(
+      <CrewNightView night={{ ...NIGHT, handles: HANDLES, viewerIn: false }} />,
+    );
+
+    it("offers one button, I’m in, as the primary button", () => {
+      expect(forms(html)).toHaveLength(1);
+      expect(forms(html)[0].label).toBe("I’m in");
+      expect(forms(html)[0].tag).toContain('data-variant="primary"');
+    });
+
+    it("posts the night it shows to the action that puts them in", () => {
+      expect(forms(html)[0].action).toBe("imIn");
+      expect(forms(html)[0].fields).toEqual({ nightId: "7" });
+      expect(forms(html)[0].tag).toContain('type="submit"');
+    });
+
+    it("puts the button after the list", () => {
+      expect(html.indexOf("Quillon_Voss")).toBeLessThan(html.indexOf("<form"));
+    });
+
+    it("does not offer Can’t make it", () => {
+      expect(html).not.toContain("Can’t make it");
+    });
+  });
+
+  describe("with a night posted, for a member who is in", () => {
+    const html = renderToStaticMarkup(
+      <CrewNightView
+        night={{ ...NIGHT, inCount: 5, handles: [...HANDLES, "Rommel"], viewerIn: true }}
+      />,
+    );
+
+    it("offers one button, Can’t make it, as a secondary button", () => {
+      expect(forms(html)).toHaveLength(1);
+      expect(forms(html)[0].label).toBe("Can’t make it");
+      expect(forms(html)[0].tag).toContain('data-variant="secondary"');
+    });
+
+    it("posts the night it shows to the action that takes them out", () => {
+      expect(forms(html)[0].action).toBe("cantMakeIt");
+      expect(forms(html)[0].fields).toEqual({ nightId: "7" });
+      expect(forms(html)[0].tag).toContain('type="submit"');
+    });
+
+    it("does not offer I’m in, and has no primary button", () => {
+      expect(html).not.toContain("I’m in");
+      expect(html).not.toContain('data-variant="primary"');
+    });
+
+    it("shows their handle in the list", () => {
+      expect(listed(html)).toContain("Rommel");
+    });
+  });
+
+  it("offers a member I’m in when nobody is in yet", () => {
+    const html = renderToStaticMarkup(
+      <CrewNightView night={{ ...NIGHT, inCount: 0, handles: [], viewerIn: false }} />,
+    );
+    expect(forms(html).map((form) => form.label)).toEqual(["I’m in"]);
+  });
+
+  it("offers no button to anyone who is not a member", () => {
+    const html = renderToStaticMarkup(<CrewNightView night={NIGHT} />);
+
+    expect(html).not.toContain("<form");
+    expect(html).not.toContain("<button");
+  });
+
+  it("offers no button while no night is posted", () => {
+    expect(renderToStaticMarkup(<CrewNightView night={undefined} />)).not.toContain("<form");
+    expect(renderToStaticMarkup(<CrewNightView night={undefined} admin />)).not.toContain("<form");
   });
 
   it("counts zero, with no list, when a member sees that nobody is in", () => {
