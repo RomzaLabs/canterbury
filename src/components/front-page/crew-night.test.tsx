@@ -1,20 +1,39 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { announceNight, setRsvp } from "@/core/crew-nights";
+import { describe, expect, it, vi } from "vitest";
+import { announceNight, currentNight, setRsvp } from "@/core/crew-nights";
 import { findByDiscordId, linkUser, recordLogin } from "@/core/users";
 import type { Db } from "@/db";
 import type { RsvpStatus } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
 import { CrewNightFallback, CrewNightView, readCrewNight } from "./crew-night";
 
+vi.mock("@/app/actions", async () => {
+  const { namedAction } = await import("@/components/admin/test-actions");
+  return { imIn: namedAction("imIn"), cantMakeIt: namedAction("cantMakeIt") };
+});
+
 /** The night in the design, as the panel is given it. */
-const NIGHT = { startsAt: "2026-12-27T03:00:00.000Z", host: "Rommel", inCount: 4 };
+const NIGHT = { id: 7, startsAt: "2026-12-27T03:00:00.000Z", host: "Rommel", inCount: 4 };
 const HANDLES = ["Ashgrove_Kell", "Corvid_Halloran", "Fennimore_J", "Quillon_Voss"];
 
 /** The handles in the list of who is in, in the order they are drawn. */
 function listed(html: string): string[] {
   return [...html.matchAll(/<li [^>]*>([^<]*)<\/li>/g)].map((match) => match[1]);
 }
+
+/** The forms in the panel: where each posts, what it posts and its button. */
+const forms = (html: string) =>
+  [...html.matchAll(/<form [^>]*action="([^"]*)"[^>]*>(.*?)<\/form>/g)].map((form) => ({
+    action: form[1],
+    fields: Object.fromEntries(
+      [...form[2].matchAll(/<input type="hidden" name="([^"]*)" value="([^"]*)"\/>/g)].map(
+        (field) => [field[1], field[2]],
+      ),
+    ),
+    /** The button's opening tag, then its label. */
+    tag: /<button [^>]*>/.exec(form[2])?.[0] ?? "",
+    label: /<button [^>]*>(.*?)<\/button>/.exec(form[2])?.[1],
+  }));
 
 /** The class of the one line in the frame's body. */
 const lineClass = (html: string) => /<p class="([^"]*)"/.exec(html)?.[1];
@@ -127,6 +146,80 @@ describe("the crew night panel", () => {
     });
   });
 
+  describe("with a night posted, for a member who is not in", () => {
+    const html = renderToStaticMarkup(
+      <CrewNightView night={{ ...NIGHT, handles: HANDLES, viewerIn: false }} />,
+    );
+
+    it("offers one button, I’m in, as the primary button", () => {
+      expect(forms(html)).toHaveLength(1);
+      expect(forms(html)[0].label).toBe("I’m in");
+      expect(forms(html)[0].tag).toContain('data-variant="primary"');
+    });
+
+    it("posts the night it shows to the action that puts them in", () => {
+      expect(forms(html)[0].action).toBe("imIn");
+      expect(forms(html)[0].fields).toEqual({ nightId: "7" });
+      expect(forms(html)[0].tag).toContain('type="submit"');
+    });
+
+    it("puts the button after the list", () => {
+      expect(html.indexOf("Quillon_Voss")).toBeLessThan(html.indexOf("<form"));
+    });
+
+    it("does not offer Can’t make it", () => {
+      expect(html).not.toContain("Can’t make it");
+    });
+  });
+
+  describe("with a night posted, for a member who is in", () => {
+    const html = renderToStaticMarkup(
+      <CrewNightView
+        night={{ ...NIGHT, inCount: 5, handles: [...HANDLES, "Rommel"], viewerIn: true }}
+      />,
+    );
+
+    it("offers one button, Can’t make it, as a secondary button", () => {
+      expect(forms(html)).toHaveLength(1);
+      expect(forms(html)[0].label).toBe("Can’t make it");
+      expect(forms(html)[0].tag).toContain('data-variant="secondary"');
+    });
+
+    it("posts the night it shows to the action that takes them out", () => {
+      expect(forms(html)[0].action).toBe("cantMakeIt");
+      expect(forms(html)[0].fields).toEqual({ nightId: "7" });
+      expect(forms(html)[0].tag).toContain('type="submit"');
+    });
+
+    it("does not offer I’m in, and has no primary button", () => {
+      expect(html).not.toContain("I’m in");
+      expect(html).not.toContain('data-variant="primary"');
+    });
+
+    it("shows their handle in the list", () => {
+      expect(listed(html)).toContain("Rommel");
+    });
+  });
+
+  it("offers a member I’m in when nobody is in yet", () => {
+    const html = renderToStaticMarkup(
+      <CrewNightView night={{ ...NIGHT, inCount: 0, handles: [], viewerIn: false }} />,
+    );
+    expect(forms(html).map((form) => form.label)).toEqual(["I’m in"]);
+  });
+
+  it("offers no button to anyone who is not a member", () => {
+    const html = renderToStaticMarkup(<CrewNightView night={NIGHT} />);
+
+    expect(html).not.toContain("<form");
+    expect(html).not.toContain("<button");
+  });
+
+  it("offers no button while no night is posted", () => {
+    expect(renderToStaticMarkup(<CrewNightView night={undefined} />)).not.toContain("<form");
+    expect(renderToStaticMarkup(<CrewNightView night={undefined} admin />)).not.toContain("<form");
+  });
+
   it("counts zero, with no list, when a member sees that nobody is in", () => {
     const html = renderToStaticMarkup(
       <CrewNightView night={{ ...NIGHT, inCount: 0, handles: [] }} />,
@@ -142,9 +235,9 @@ describe("readCrewNight", () => {
   /** Six days before the night, when it is announced and read. */
   const now = new Date(start.getTime() - 6 * 24 * HOUR);
 
-  const MEMBER = { name: "Mara Lindqvist", member: true, admin: false };
-  const GUEST = { name: "Tessa Okoro", member: false, admin: false };
-  const UNLINKED_ADMIN = { name: "Deshawn Pruitt", member: false, admin: true };
+  const MEMBER = { userId: 101, name: "Mara Lindqvist", member: true, admin: false };
+  const GUEST = { userId: 102, name: "Tessa Okoro", member: false, admin: false };
+  const UNLINKED_ADMIN = { userId: 103, name: "Deshawn Pruitt", member: false, admin: true };
 
   /** Adds an account that has logged in, as a member when it is given a handle. */
   function addUser(db: Db, discordId: string, discordName: string, handle?: string): string {
@@ -179,6 +272,20 @@ describe("readCrewNight", () => {
     return db;
   }
 
+  /** In `seeded()`: Mara is in, Owen cannot make it and Rommel, the host, has not answered. */
+  const MARA = "500000000000000002";
+  const OWEN = "500000000000000003";
+  const ROMMEL = "400000000000000001";
+
+  /** The viewer a member's session gives: the one with this Discord ID's row. */
+  const memberWith = (db: Db, discordId: string) => ({
+    ...MEMBER,
+    userId: findByDiscordId(db, discordId)?.id ?? 0,
+  });
+
+  /** The ID of the night `seeded()` announces. */
+  const nightId = (db: Db) => currentNight(db, now)?.id;
+
   it("is undefined when no night is posted", () => {
     expect(readCrewNight(createTestDb(), now, MEMBER)).toBeUndefined();
   });
@@ -187,13 +294,49 @@ describe("readCrewNight", () => {
     expect(readCrewNight(seeded(), new Date(start.getTime() + 4 * HOUR), MEMBER)).toBeUndefined();
   });
 
-  it("gives a member the start, the host, the count and the handles in alphabetical order", () => {
-    expect(readCrewNight(seeded(), now, MEMBER)).toEqual({
+  it("gives a member the night's ID, start, host and count, and the handles in alphabetical order", () => {
+    const db = seeded();
+
+    expect(readCrewNight(db, now, memberWith(db, MARA))).toEqual({
+      id: nightId(db),
       startsAt: "2026-12-27T03:00:00.000Z",
       host: "Rommel",
       inCount: 4,
       handles: ["Ashgrove_Kell", "Corvid_Halloran", "Fennimore_J", "Quillon_Voss"],
+      viewerIn: true,
     });
+  });
+
+  it("tells a member who is in that they are", () => {
+    const db = seeded();
+    expect(readCrewNight(db, now, memberWith(db, MARA))?.viewerIn).toBe(true);
+  });
+
+  it.each([
+    ["has not answered", ROMMEL],
+    ["answered that they cannot make it", OWEN],
+  ])("tells a member who %s that they are not in", (_what, discordId) => {
+    const db = seeded();
+    expect(readCrewNight(db, now, memberWith(db, discordId))?.viewerIn).toBe(false);
+  });
+
+  it("follows the member's latest answer", () => {
+    const db = seeded();
+    const answer = { nightId: nightId(db) ?? 0, discordId: MARA, source: "SITE" } as const;
+
+    setRsvp(db, { ...answer, status: "OUT" }, now);
+    expect(readCrewNight(db, now, memberWith(db, MARA))?.viewerIn).toBe(false);
+
+    setRsvp(db, { ...answer, status: "IN" }, now);
+    expect(readCrewNight(db, now, memberWith(db, MARA))?.viewerIn).toBe(true);
+  });
+
+  it.each([
+    ["a logged-out visitor", undefined],
+    ["a logged-in account that is not a member", GUEST],
+    ["an admin who is not a member", UNLINKED_ADMIN],
+  ])("does not say whether %s is in", (_who, viewer) => {
+    expect(readCrewNight(seeded(), now, viewer)).not.toHaveProperty("viewerIn");
   });
 
   it.each([
@@ -201,9 +344,15 @@ describe("readCrewNight", () => {
     ["a logged-in account that is not a member", GUEST],
     ["an admin who is not a member", UNLINKED_ADMIN],
   ])("gives %s the count and no handles", (_who, viewer) => {
-    const night = readCrewNight(seeded(), now, viewer);
+    const db = seeded();
+    const night = readCrewNight(db, now, viewer);
 
-    expect(night).toEqual({ startsAt: "2026-12-27T03:00:00.000Z", host: "Rommel", inCount: 4 });
+    expect(night).toEqual({
+      id: nightId(db),
+      startsAt: "2026-12-27T03:00:00.000Z",
+      host: "Rommel",
+      inCount: 4,
+    });
     expect(JSON.stringify(night)).not.toContain("Ashgrove_Kell");
   });
 

@@ -30,6 +30,9 @@ export const CREW_NIGHT = {
   units: ["DAYS", "HRS", "MIN"],
   /** Comes before the number of members who are in: "In // 4". */
   inLabel: "In",
+  /** A member's one button: the first until they are in, the second after. */
+  imIn: "I’m in",
+  cantMakeIt: "Can’t make it",
 } as const;
 
 export const CARD = {

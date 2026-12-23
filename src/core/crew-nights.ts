@@ -127,12 +127,13 @@ export function setRsvp(
  * case. Current members only: someone unlinked after answering is not listed,
  * and their answer stays in the table.
  *
- * The Discord ID is there for the bot's mention. It is private: a page shows
- * the handle and never passes the ID to a component or into markup.
+ * The row ID is there so a page can tell which of them is its viewer. The
+ * Discord ID is there for the bot's mention. It is private: a page shows the
+ * handle and never passes the Discord ID to a component or into markup.
  */
-export function listIn(db: Db, nightId: number): Pick<User, "rsiHandle" | "discordId">[] {
+export function listIn(db: Db, nightId: number): Pick<User, "id" | "rsiHandle" | "discordId">[] {
   return db
-    .select({ rsiHandle: users.rsiHandle, discordId: users.discordId })
+    .select({ id: users.id, rsiHandle: users.rsiHandle, discordId: users.discordId })
     .from(crewNightRsvps)
     .innerJoin(users, eq(users.id, crewNightRsvps.userId))
     .where(

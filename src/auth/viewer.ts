@@ -6,6 +6,8 @@ import { readSession } from "./session";
 
 /** The logged-in person, as much of them as a page shows. */
 export interface Viewer {
+  /** The ID of their `users` row. It is how a page finds what is theirs. */
+  userId: number;
   /** Their Discord display name, as of their last login. */
   name: string;
   member: boolean;
@@ -38,6 +40,7 @@ export async function findViewer(
 
   // Only a row an admin added by ID has no name, and it has never logged in.
   return {
+    userId: user.id,
     name: user.discordName ?? "",
     member: isMember(user),
     admin: isAdmin(discordId, adminIds()),

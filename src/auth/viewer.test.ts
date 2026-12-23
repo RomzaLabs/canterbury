@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { recordLogin } from "@/core/users";
+import { findByDiscordId, recordLogin } from "@/core/users";
 import type { Db } from "@/db";
 import { users } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
@@ -21,6 +21,9 @@ function dbWithMara(): Db {
   recordLogin(db, { discordId: MARA, discordName: "Mara Lindqvist" }, now);
   return db;
 }
+
+/** The ID of Mara's `users` row. */
+const maraRowId = (db: Db) => findByDiscordId(db, MARA)?.id;
 
 describe("findViewer", () => {
   it("finds nobody without a session cookie, and reads no secret, database or admin list", async () => {
@@ -43,6 +46,7 @@ describe("findViewer", () => {
     const seal = await sealSession(MARA, SECRET);
 
     expect(await findViewer(seal, secret, () => db, noAdmins)).toEqual({
+      userId: maraRowId(db),
       name: "Mara Lindqvist",
       member: false,
       admin: false,
@@ -58,6 +62,7 @@ describe("findViewer", () => {
     const seal = await sealSession(MARA, SECRET);
 
     expect(await findViewer(seal, secret, () => db, noAdmins)).toEqual({
+      userId: maraRowId(db),
       name: "Mara Lindqvist",
       member: true,
       admin: false,
@@ -76,10 +81,22 @@ describe("findViewer", () => {
         () => new Set([MARA]),
       ),
     ).toEqual({
+      userId: maraRowId(db),
       name: "Mara Lindqvist",
       member: false,
       admin: true,
     });
+  });
+
+  it("knows each account by its own row", async () => {
+    const db = dbWithMara();
+    recordLogin(db, { discordId: JONAS, discordName: "Jonas Weller" }, now);
+    const seal = await sealSession(JONAS, SECRET);
+
+    const viewer = await findViewer(seal, secret, () => db, noAdmins);
+
+    expect(viewer?.userId).toBe(findByDiscordId(db, JONAS)?.id);
+    expect(viewer?.userId).not.toBe(maraRowId(db));
   });
 
   it("does not make an admin of an account the list leaves out", async () => {
