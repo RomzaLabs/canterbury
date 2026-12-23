@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { announceNight, setRsvp } from "@/core/crew-nights";
+import { announceNight, currentNight, setRsvp } from "@/core/crew-nights";
 import { findByDiscordId, linkUser, recordLogin } from "@/core/users";
 import type { Db } from "@/db";
 import type { RsvpStatus } from "@/db/schema";
@@ -179,6 +179,9 @@ describe("readCrewNight", () => {
     return db;
   }
 
+  /** The ID of the night `seeded()` announces. */
+  const nightId = (db: Db) => currentNight(db, now)?.id;
+
   it("is undefined when no night is posted", () => {
     expect(readCrewNight(createTestDb(), now, MEMBER)).toBeUndefined();
   });
@@ -187,8 +190,11 @@ describe("readCrewNight", () => {
     expect(readCrewNight(seeded(), new Date(start.getTime() + 4 * HOUR), MEMBER)).toBeUndefined();
   });
 
-  it("gives a member the start, the host, the count and the handles in alphabetical order", () => {
-    expect(readCrewNight(seeded(), now, MEMBER)).toEqual({
+  it("gives a member the night's ID, start, host and count, and the handles in alphabetical order", () => {
+    const db = seeded();
+
+    expect(readCrewNight(db, now, MEMBER)).toEqual({
+      id: nightId(db),
       startsAt: "2026-12-27T03:00:00.000Z",
       host: "Rommel",
       inCount: 4,
@@ -201,9 +207,15 @@ describe("readCrewNight", () => {
     ["a logged-in account that is not a member", GUEST],
     ["an admin who is not a member", UNLINKED_ADMIN],
   ])("gives %s the count and no handles", (_who, viewer) => {
-    const night = readCrewNight(seeded(), now, viewer);
+    const db = seeded();
+    const night = readCrewNight(db, now, viewer);
 
-    expect(night).toEqual({ startsAt: "2026-12-27T03:00:00.000Z", host: "Rommel", inCount: 4 });
+    expect(night).toEqual({
+      id: nightId(db),
+      startsAt: "2026-12-27T03:00:00.000Z",
+      host: "Rommel",
+      inCount: 4,
+    });
     expect(JSON.stringify(night)).not.toContain("Ashgrove_Kell");
   });
 
