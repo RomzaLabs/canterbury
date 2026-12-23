@@ -330,14 +330,14 @@ describe("setRsvp", () => {
 });
 
 describe("listIn", () => {
-  it("holds the members who are in, each with their handle and Discord ID", () => {
+  it("holds the members who are in, each with their row ID, handle and Discord ID", () => {
     const db = createTestDb();
     const nightId = addNight(db, start);
     const kell = addUser(db, { handle: "Ashgrove_Kell" });
     addAnswer(db, nightId, kell, "IN");
 
     expect(listIn(db, nightId)).toEqual([
-      { rsiHandle: "Ashgrove_Kell", discordId: kell.discordId },
+      { id: kell.id, rsiHandle: "Ashgrove_Kell", discordId: kell.discordId },
     ]);
   });
 
