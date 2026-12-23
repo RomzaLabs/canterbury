@@ -179,6 +179,17 @@ describe("readCrewNight", () => {
     return db;
   }
 
+  /** In `seeded()`: Mara is in, Owen cannot make it and Rommel, the host, has not answered. */
+  const MARA = "500000000000000002";
+  const OWEN = "500000000000000003";
+  const ROMMEL = "400000000000000001";
+
+  /** The viewer a member's session gives: the one with this Discord ID's row. */
+  const memberWith = (db: Db, discordId: string) => ({
+    ...MEMBER,
+    userId: findByDiscordId(db, discordId)?.id ?? 0,
+  });
+
   /** The ID of the night `seeded()` announces. */
   const nightId = (db: Db) => currentNight(db, now)?.id;
 
@@ -193,13 +204,46 @@ describe("readCrewNight", () => {
   it("gives a member the night's ID, start, host and count, and the handles in alphabetical order", () => {
     const db = seeded();
 
-    expect(readCrewNight(db, now, MEMBER)).toEqual({
+    expect(readCrewNight(db, now, memberWith(db, MARA))).toEqual({
       id: nightId(db),
       startsAt: "2026-12-27T03:00:00.000Z",
       host: "Rommel",
       inCount: 4,
       handles: ["Ashgrove_Kell", "Corvid_Halloran", "Fennimore_J", "Quillon_Voss"],
+      viewerIn: true,
     });
+  });
+
+  it("tells a member who is in that they are", () => {
+    const db = seeded();
+    expect(readCrewNight(db, now, memberWith(db, MARA))?.viewerIn).toBe(true);
+  });
+
+  it.each([
+    ["has not answered", ROMMEL],
+    ["answered that they cannot make it", OWEN],
+  ])("tells a member who %s that they are not in", (_what, discordId) => {
+    const db = seeded();
+    expect(readCrewNight(db, now, memberWith(db, discordId))?.viewerIn).toBe(false);
+  });
+
+  it("follows the member's latest answer", () => {
+    const db = seeded();
+    const answer = { nightId: nightId(db) ?? 0, discordId: MARA, source: "SITE" } as const;
+
+    setRsvp(db, { ...answer, status: "OUT" }, now);
+    expect(readCrewNight(db, now, memberWith(db, MARA))?.viewerIn).toBe(false);
+
+    setRsvp(db, { ...answer, status: "IN" }, now);
+    expect(readCrewNight(db, now, memberWith(db, MARA))?.viewerIn).toBe(true);
+  });
+
+  it.each([
+    ["a logged-out visitor", undefined],
+    ["a logged-in account that is not a member", GUEST],
+    ["an admin who is not a member", UNLINKED_ADMIN],
+  ])("does not say whether %s is in", (_who, viewer) => {
+    expect(readCrewNight(seeded(), now, viewer)).not.toHaveProperty("viewerIn");
   });
 
   it.each([
