@@ -78,6 +78,17 @@ export function announceNight(
 }
 
 /**
+ * Records the ID of the message the bot posted for a night. A night has one
+ * only once Discord has it.
+ */
+export function setDiscordMessageId(db: Db, nightId: number, messageId: string): void {
+  db.update(crewNights)
+    .set({ discordMessageId: messageId })
+    .where(eq(crewNights.id, nightId))
+    .run();
+}
+
+/**
  * Takes a night out, with every answer to it. Its one use is a night that is
  * seconds old and that Discord never heard about: announcing saves the night
  * before the bot posts it, and takes it out again when the post fails.
