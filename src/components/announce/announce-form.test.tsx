@@ -138,6 +138,34 @@ describe("the announce form", () => {
       expect(refused).toMatch(/<p [^>]*>Prefilled: 6 days from today\.<\/p>/);
     });
   });
+
+  describe("when Discord was not reached", () => {
+    const refused = render({ refusal: "discord", typedTime: "20:30" });
+
+    it("says nothing was announced, and to press Announce again", () => {
+      expect(messages(refused)).toEqual([
+        ["Discord not reached", "Nothing was announced. Press Announce again in a minute."],
+      ]);
+    });
+
+    it("says so above the fields, inside the form", () => {
+      const message = refused.indexOf('data-tone="error"');
+
+      expect(message).toBeGreaterThan(refused.indexOf("<form "));
+      expect(message).toBeLessThan(refused.indexOf(">Date</label>"));
+    });
+
+    it("marks neither field as wrong, and keeps both hints", () => {
+      expect(refused).not.toContain('data-invalid="true"');
+      expect(refused).toMatch(/<p [^>]*>Prefilled: 6 days from today\.<\/p>/);
+      expect(refused).toMatch(/<p [^>]*>Your time, PST\.<\/p>/);
+    });
+
+    it("keeps the date and the typed time, ready to announce again", () => {
+      expect(refused).toContain("<span>SAT 26 DEC 2026</span>");
+      expect(attribute(timeInput(refused), "value")).toBe("20:30");
+    });
+  });
 });
 
 describe("the announce form on the server", () => {
