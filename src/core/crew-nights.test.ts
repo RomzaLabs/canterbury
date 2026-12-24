@@ -16,6 +16,7 @@ import {
   lastNight,
   listIn,
   removeNight,
+  setDiscordMessageId,
   setRsvp,
 } from "./crew-nights";
 import { unlinkUser } from "./users";
@@ -239,6 +240,39 @@ describe("removeNight", () => {
     expect(db.select().from(crewNightRsvps).all()).toMatchObject([
       { nightId: earlier, userId: kell.id },
     ]);
+  });
+});
+
+describe("setDiscordMessageId", () => {
+  /** A Discord snowflake: text, because it does not fit a JS number. */
+  const MESSAGE = "1453219876543210987";
+
+  it("stores the ID of the night's announcement in Discord", () => {
+    const db = createTestDb();
+    const nightId = addNight(db, start);
+
+    setDiscordMessageId(db, nightId, MESSAGE);
+
+    expect(db.select().from(crewNights).all()).toMatchObject([
+      { id: nightId, startsAt: start, discordMessageId: MESSAGE },
+    ]);
+  });
+
+  it("leaves another night without one", () => {
+    const db = createTestDb();
+    const earlier = addNight(db, after(start, -7 * DAY));
+    const nightId = addNight(db, start);
+
+    setDiscordMessageId(db, nightId, MESSAGE);
+
+    const night = (id: number) =>
+      db
+        .select()
+        .from(crewNights)
+        .all()
+        .find((row) => row.id === id);
+    expect(night(earlier)?.discordMessageId).toBeNull();
+    expect(night(nightId)?.discordMessageId).toBe(MESSAGE);
   });
 });
 
