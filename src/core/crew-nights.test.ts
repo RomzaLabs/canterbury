@@ -9,7 +9,15 @@ import {
   type User,
 } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
-import { announceNight, currentNight, hostName, lastNight, listIn, setRsvp } from "./crew-nights";
+import {
+  announceNight,
+  currentNight,
+  hostName,
+  lastNight,
+  listIn,
+  removeNight,
+  setRsvp,
+} from "./crew-nights";
 import { unlinkUser } from "./users";
 
 const HOUR = 60 * 60 * 1000;
@@ -191,6 +199,46 @@ describe("announceNight", () => {
 
     expect(result).toEqual({ ok: false, error: "past" });
     expect(db.select().from(crewNights).all()).toEqual([]);
+  });
+});
+
+describe("removeNight", () => {
+  it("takes the night out", () => {
+    const db = createTestDb();
+    const nightId = addNight(db, start);
+
+    removeNight(db, nightId);
+
+    expect(db.select().from(crewNights).all()).toEqual([]);
+    expect(currentNight(db, after(start, -DAY))).toBeUndefined();
+  });
+
+  it("takes the night's answers with it", () => {
+    const db = createTestDb();
+    const nightId = addNight(db, start);
+    addAnswer(db, nightId, addUser(db, { handle: "Ashgrove_Kell" }), "IN");
+    addAnswer(db, nightId, addUser(db, { handle: "DustyManifest" }), "OUT");
+
+    removeNight(db, nightId);
+
+    expect(db.select().from(crewNightRsvps).all()).toEqual([]);
+    expect(db.select().from(crewNights).all()).toEqual([]);
+  });
+
+  it("leaves another night and its answers as they were", () => {
+    const db = createTestDb();
+    const earlier = addNight(db, after(start, -7 * DAY));
+    const nightId = addNight(db, start);
+    const kell = addUser(db, { handle: "Ashgrove_Kell" });
+    addAnswer(db, earlier, kell, "IN");
+    addAnswer(db, nightId, kell, "IN");
+
+    removeNight(db, nightId);
+
+    expect(db.select().from(crewNights).all()).toMatchObject([{ id: earlier }]);
+    expect(db.select().from(crewNightRsvps).all()).toMatchObject([
+      { nightId: earlier, userId: kell.id },
+    ]);
   });
 });
 
