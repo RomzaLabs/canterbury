@@ -57,8 +57,9 @@ export type User = typeof users.$inferSelect;
 
 /**
  * One row per crew night an admin has announced. A night is current until 4
- * hours after its start; `src/core/crew-nights.ts` holds that rule. Rows are
- * never deleted, so past nights stay.
+ * hours after its start; `src/core/crew-nights.ts` holds that rule. Past
+ * nights stay. The one row that is ever deleted is a night whose post to
+ * Discord failed, seconds after it was announced.
  */
 export const crewNights = sqliteTable("crew_nights", {
   id: integer("id").primaryKey(),

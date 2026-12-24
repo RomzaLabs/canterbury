@@ -78,6 +78,21 @@ export function announceNight(
 }
 
 /**
+ * Takes a night out, with every answer to it. Its one use is a night that is
+ * seconds old and that Discord never heard about: announcing saves the night
+ * before the bot posts it, and takes it out again when the post fails.
+ *
+ * The answers go first, because each one points at its night. Both go
+ * together or not at all.
+ */
+export function removeNight(db: Db, nightId: number): void {
+  db.transaction((tx) => {
+    tx.delete(crewNightRsvps).where(eq(crewNightRsvps.nightId, nightId)).run();
+    tx.delete(crewNights).where(eq(crewNights.id, nightId)).run();
+  });
+}
+
+/**
  * The name a night's host goes by: their RSI handle when they are a member,
  * and their Discord name when no admin has linked them. An admin can announce
  * a night without being a member, and a host can be unlinked afterwards.
