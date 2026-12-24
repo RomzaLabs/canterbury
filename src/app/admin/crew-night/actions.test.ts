@@ -1,10 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { sealSession, SESSION_COOKIE } from "@/auth/session";
-import { announceNight } from "@/core/crew-nights";
+import { announceNight, setRsvp } from "@/core/crew-nights";
 import { findByDiscordId } from "@/core/users";
 import { getDb } from "@/db";
 import { runMigrations } from "@/db/migrate";
-import { crewNights, users, type Membership } from "@/db/schema";
+import { crewNightRsvps, crewNights, users, type Membership } from "@/db/schema";
 import { announce } from "./actions";
 
 /**
@@ -12,6 +12,8 @@ import { announce } from "./actions";
  * parts are stood in for: the cookie jar, and `redirect` and `notFound`,
  * which end an action by throwing. The session seal, the admin list, the
  * database and the rules in `@/core` are the real ones.
+ *
+ * Discord is stood in for too: a fake `fetch` answers the bot's post.
  */
 
 const { jar, Redirected, NotFound } = vi.hoisted(() => ({
@@ -47,8 +49,13 @@ const MARA = "500000000000000002";
 
 /** Sunday 20 December 2026, 10:00 in Los Angeles. */
 const NOW = new Date("2026-12-20T18:00:00Z");
-/** Saturday 26 December 2026, 19:00 in Los Angeles. */
+/** Saturday 26 December 2026, 19:00 in Los Angeles: 1798340400 in Unix seconds. */
 const SATURDAY = "2026-12-27T03:00:00.000Z";
+
+const TOKEN = "the-bot-token";
+const CHANNEL = "133959356424257536";
+/** The ID Discord gives the announcement. */
+const POSTED = "1453219876543210987";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -88,6 +95,18 @@ function addUser(row: { id: string; name: string; handle?: string; membership?: 
 
 const nights = () => getDb().select().from(crewNights).all();
 
+const answers = () => getDb().select().from(crewNightRsvps).all();
+
+/** What Discord answers a post with. */
+const discordAnswer = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+
+/** The JSON body of the bot's first request. */
+const posted = (discord: Mock<typeof fetch>) => JSON.parse(String(discord.mock.calls[0][1]?.body));
+
 const rowId = (discordId: string) => findByDiscordId(getDb(), discordId)?.id;
 
 /** getDb() keeps its connection here. Dropping it gives each test its own database. */
@@ -101,6 +120,9 @@ beforeEach(() => {
   vi.stubEnv("SESSION_SECRET", SECRET);
   vi.stubEnv("ADMIN_DISCORD_IDS", `${ROMMEL},${KELL}`);
   vi.stubEnv("DATABASE_PATH", ":memory:");
+  // No bot, whatever the shell holds: outside production nothing is posted.
+  vi.stubEnv("DISCORD_BOT_TOKEN", undefined);
+  vi.stubEnv("DISCORD_CHANNEL_ID", undefined);
   forgetDb();
   runMigrations();
   jar.clear();
@@ -114,6 +136,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   forgetDb();
 });
 
@@ -180,6 +204,158 @@ describe("announce", () => {
     ])("refuses %s as a time it cannot read", async (_, fields) => {
       expect(await post(fields)).toBe("refused: time");
       expect(nights()).toEqual([]);
+    });
+  });
+
+  describe("with the bot set up", () => {
+    /** Discord, as the bot's `fetch` sees it. It takes the post unless a test says otherwise. */
+    let discord: Mock<typeof fetch>;
+
+    beforeEach(async () => {
+      await logInAs(ROMMEL);
+      vi.stubEnv("DISCORD_BOT_TOKEN", TOKEN);
+      vi.stubEnv("DISCORD_CHANNEL_ID", CHANNEL);
+      vi.stubEnv("APP_URL", "https://purnkleen.com");
+      discord = vi.fn<typeof fetch>(async () => discordAnswer({ id: POSTED }));
+      vi.stubGlobal("fetch", discord);
+      // A failed post logs one line. Kept out of the test output.
+      vi.spyOn(console, "error").mockImplementation(() => {});
+    });
+
+    it("posts the night to the org channel and goes to the front page", async () => {
+      expect(await post({ startsAt: SATURDAY })).toBe("redirect: /");
+
+      expect(discord).toHaveBeenCalledTimes(1);
+      expect(String(discord.mock.calls[0][0])).toContain(`/channels/${CHANNEL}/messages`);
+      expect(posted(discord).content).toBe(
+        `**Crew night** // <t:1798340400:F> (<t:1798340400:R>)\nHost: <@${ROMMEL}>`,
+      );
+    });
+
+    it("keeps the night, with the ID of its message in Discord", async () => {
+      await post({ startsAt: SATURDAY });
+
+      expect(nights()).toHaveLength(1);
+      expect(nights()[0].startsAt).toEqual(new Date(SATURDAY));
+      expect(nights()[0].discordMessageId).toBe(POSTED);
+    });
+
+    it("lets the message ping the host and nobody else", async () => {
+      await logInAs(KELL);
+      await post({ startsAt: SATURDAY });
+
+      expect(posted(discord).content).toContain(`Host: <@${KELL}>`);
+      expect(posted(discord).allowed_mentions).toEqual({ parse: [], users: [KELL] });
+    });
+
+    it("links the message to the site", async () => {
+      await post({ startsAt: SATURDAY });
+
+      expect(posted(discord).components[0].components).toMatchObject([
+        { label: "Open purnkleen.com", url: "https://purnkleen.com" },
+      ]);
+    });
+
+    it("announces nothing when Discord refuses the post", async () => {
+      discord.mockImplementation(async () => discordAnswer({ message: "401: Unauthorized" }, 401));
+
+      expect(await post({ startsAt: SATURDAY })).toBe("refused: discord");
+      expect(nights()).toEqual([]);
+    });
+
+    it("announces nothing when Discord cannot be reached", async () => {
+      discord.mockImplementation(async () => {
+        throw new TypeError("fetch failed");
+      });
+
+      expect(await post({ startsAt: SATURDAY })).toBe("refused: discord");
+      expect(nights()).toEqual([]);
+    });
+
+    it("takes an answer made while the post was out with the night", async () => {
+      let answered: unknown;
+      discord.mockImplementation(async () => {
+        // The night is on the front page by now, and Mara is quick.
+        answered = setRsvp(
+          getDb(),
+          { nightId: nights()[0].id, discordId: MARA, status: "IN", source: "SITE" },
+          NOW,
+        );
+        return discordAnswer({ message: "500: Internal Server Error" }, 500);
+      });
+
+      expect(await post({ startsAt: SATURDAY })).toBe("refused: discord");
+      expect(answered).toEqual({ ok: true });
+      expect(answers()).toEqual([]);
+      expect(nights()).toEqual([]);
+    });
+
+    it("announces the night on the next try, once Discord takes the post", async () => {
+      discord.mockImplementationOnce(async () => discordAnswer({ message: "refused" }, 503));
+      await post({ startsAt: SATURDAY });
+
+      expect(await post({ startsAt: SATURDAY })).toBe("redirect: /");
+      expect(nights()).toHaveLength(1);
+      expect(nights()[0].discordMessageId).toBe(POSTED);
+    });
+
+    it("counts a missing channel as a post that failed", async () => {
+      vi.stubEnv("DISCORD_CHANNEL_ID", undefined);
+
+      expect(await post({ startsAt: SATURDAY })).toBe("refused: discord");
+      expect(nights()).toEqual([]);
+      expect(discord).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["a start that has passed", { startsAt: "2026-12-20T17:00:00.000Z" }, "refused: past"],
+      ["a start it cannot read", { startsAt: "Saturday at seven" }, "refused: time"],
+    ])("posts nothing for %s", async (_, fields, outcome) => {
+      expect(await post(fields)).toBe(outcome);
+      expect(discord).not.toHaveBeenCalled();
+    });
+
+    it("posts nothing for a second night while one is current", async () => {
+      await post({ startsAt: SATURDAY });
+
+      expect(await post({ startsAt: "2027-01-03T03:00:00.000Z" })).toBe(
+        "redirect: /admin/crew-night",
+      );
+      expect(discord).toHaveBeenCalledTimes(1);
+    });
+
+    it("posts nothing for someone who is no admin", async () => {
+      await logInAs(MARA);
+
+      expect(await post({ startsAt: SATURDAY })).toBe("not-found");
+      expect(discord).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("with no bot token", () => {
+    let discord: Mock<typeof fetch>;
+
+    beforeEach(async () => {
+      await logInAs(ROMMEL);
+      discord = vi.fn<typeof fetch>(async () => discordAnswer({ id: POSTED }));
+      vi.stubGlobal("fetch", discord);
+      vi.spyOn(console, "error").mockImplementation(() => {});
+    });
+
+    it("keeps the night and posts nothing, outside production", async () => {
+      expect(await post({ startsAt: SATURDAY })).toBe("redirect: /");
+
+      expect(nights()).toHaveLength(1);
+      expect(nights()[0].discordMessageId).toBeNull();
+      expect(discord).not.toHaveBeenCalled();
+    });
+
+    it("announces nothing in production, where a night must reach Discord", async () => {
+      vi.stubEnv("NODE_ENV", "production");
+
+      expect(await post({ startsAt: SATURDAY })).toBe("refused: discord");
+      expect(nights()).toEqual([]);
+      expect(discord).not.toHaveBeenCalled();
     });
   });
 

@@ -10,7 +10,6 @@ export const ANNOUNCE = {
   /** What the front page's panel and the admin page call the way here. */
   link: "Announce crew night",
   title: "Admin // Crew night",
-  /** The Discord half becomes true when the announcement is posted to Discord. */
   intro:
     "Announce the next crew night. It goes on the front page and to the org channel on Discord, with you as host.",
   frameTitle: "Announce",
@@ -38,4 +37,9 @@ export const REFUSALS = {
   past: { label: "Date has passed", text: "Pick a date and time that are still ahead." },
   /** Under the time: it cannot be read. */
   time: { label: "Check the time", text: "Write the time as 19:00, on the 24-hour clock." },
+  /** Above the fields: the bot's post to Discord failed, so the night was not kept. */
+  discord: {
+    label: "Discord not reached",
+    text: "Nothing was announced. Press Announce again in a minute.",
+  },
 } as const;

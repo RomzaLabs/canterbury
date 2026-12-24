@@ -3,7 +3,7 @@
 import { useActionState, useMemo, useSyncExternalStore } from "react";
 import { announce, type AnnounceRefusal } from "@/app/admin/crew-night/actions";
 import { ANNOUNCE, REFUSALS } from "@/app/admin/crew-night/content";
-import { Button, DatePicker, Field } from "@/components/pnk";
+import { Button, DatePicker, Field, FormMessage } from "@/components/pnk";
 import { prefill, startInstant, zoneName, type Prefill } from "./announce-time";
 
 /**
@@ -11,6 +11,9 @@ import { prefill, startInstant, zoneName, type Prefill } from "./announce-time";
  * share one row. Below lg they stack, and the button takes the full width.
  *
  * There is no host picker. The host is the admin who presses Announce.
+ *
+ * What is wrong with a field is said under that field. When the post to
+ * Discord failed, no field is wrong, so the message sits above them all.
  */
 
 export interface AnnounceFormViewProps {
@@ -18,7 +21,7 @@ export interface AnnounceFormViewProps {
   prefill: Prefill;
   /** The browser's short name for the admin's time zone, such as "PST". */
   zone: string;
-  /** Why the last post was refused. It is said under the field it is about. */
+  /** Why the last post was refused. */
   refusal?: AnnounceRefusal;
   /** The time as it was typed for the last post, so a refusal keeps it. */
   typedTime?: string;
@@ -43,6 +46,11 @@ export function AnnounceFormView({
       action={action}
       className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-start lg:gap-3.5"
     >
+      {refusal === "discord" ? (
+        <FormMessage tone="error" label={REFUSALS.discord.label} className="lg:col-span-full">
+          {REFUSALS.discord.text}
+        </FormMessage>
+      ) : null}
       <DatePicker
         label={ANNOUNCE.date}
         name="date"

@@ -1,6 +1,6 @@
 # canterbury
 
-Version 0.13.0
+Version 0.14.0
 
 Pur N' Kleen: a worker-owned Star Citizen hauling co-op.
 
@@ -55,6 +55,7 @@ CI runs `lint`, `format:check`, `typecheck`, `test` and `build` on every pull re
 | `src/app`        | Pages and route handlers                                                           |
 | `src/core`       | Logic shared by the website and the Discord bot                                    |
 | `src/auth`       | Discord login                                                                      |
+| `src/discord`    | The bot's posts to Discord                                                         |
 | `src/db`         | Schema, connection, the migration runner and the seed                              |
 | `src/components` | EVA-UI as the shadcn CLI installed it, the component kit and each page's own parts |
 | `drizzle`        | Generated SQL migrations                                                           |
@@ -70,7 +71,7 @@ In production the server applies pending migrations as it starts, so a deploy is
 
 ## Environment variables
 
-`.env.example` lists every variable. Locally only `DATABASE_PATH` is needed to start the site. Discord login also needs `APP_URL` and the four variables below it; [Discord application](#discord-application) says where each value comes from.
+`.env.example` lists every variable. Locally only `DATABASE_PATH` is needed to start the site. Discord login also needs `APP_URL` and the four variables below it, and the bot needs the two after those; [Discord application](#discord-application) says where each value comes from.
 
 | Variable                | Where it is set    | Purpose                                                                                              |
 | ----------------------- | ------------------ | ---------------------------------------------------------------------------------------------------- |
@@ -80,6 +81,8 @@ In production the server applies pending migrations as it starts, so a deploy is
 | `DISCORD_CLIENT_SECRET` | `.env`, Fly secret | The Discord application's client secret                                                              |
 | `SESSION_SECRET`        | `.env`, Fly secret | Seals the session cookie. At least 32 characters                                                     |
 | `ADMIN_DISCORD_IDS`     | `.env`, Fly secret | Comma-separated Discord IDs of the admins                                                            |
+| `DISCORD_BOT_TOKEN`     | `.env`, Fly secret | The bot's token, used to post messages                                                               |
+| `DISCORD_CHANNEL_ID`    | `.env`, Fly secret | The org channel the bot posts to, #lobby                                                             |
 | `BUCKET_NAME`           | Fly secret         | Tigris bucket that holds the backups                                                                 |
 | `AWS_ACCESS_KEY_ID`     | Fly secret         | Tigris access key                                                                                    |
 | `AWS_SECRET_ACCESS_KEY` | Fly secret         | Tigris secret key                                                                                    |
@@ -91,9 +94,9 @@ Secrets live in Fly, never in this repo or in `fly.toml`.
 
 ## Discord application
 
-Discord login runs on one Discord application, named "Pur N' Kleen". It serves local development and production, and the bot will use it too. These steps create it from an empty Discord account and end with a working local `.env`.
+Discord login runs on one Discord application, named "Pur N' Kleen". It serves local development and production, and the bot posts as it. These steps create it from an empty Discord account and end with a working local `.env`.
 
-The client secret and the session secret go from Discord and the terminal straight into `.env` and Fly. They never go into the repo, an issue or a chat.
+The client secret, the bot token and the session secret go from Discord and the terminal straight into `.env` and Fly. They never go into the repo, an issue or a chat.
 
 ### Create the application
 
@@ -126,19 +129,46 @@ The site asks for the `identify` scope when it sends someone to Discord, so ther
    ADMIN_DISCORD_IDS=<admin ID>,<another admin ID>
    ```
 
+### Add the bot
+
+The bot posts a crew night to the org channel, #lobby, when an admin announces it.
+
+1. On the **Bot** tab, add the bot user if the application has none. Leave every privileged intent off.
+2. Choose "Reset Token" and copy the token. Discord shows it once. Resetting it later replaces it, so `.env` and Fly then need the new one.
+3. Invite the bot to the server. Open this address with the client ID in it, signed in as the application's owner:
+
+   ```
+   https://discord.com/oauth2/authorize?client_id=<client ID>&scope=bot&permissions=3072
+   ```
+
+   Choose the Pur N' Kleen server. You need Manage Server there. `3072` is View Channel and Send Messages, and the bot gets nothing else. "Public Bot" is off, so nobody else can invite it.
+
+4. Check that the bot can see #lobby and send messages there. If the channel is closed to `@everyone`, give the bot's role View Channel and Send Messages in it.
+5. Find the channel's ID. With Developer Mode on, right-click #lobby and choose "Copy Channel ID".
+6. Add the values to `.env`:
+
+   ```sh
+   DISCORD_BOT_TOKEN=<bot token>
+   DISCORD_CHANNEL_ID=<channel ID>
+   ```
+
+With both set, announcing a night locally posts to the real channel. With the token left empty, the night is saved and nothing is posted, which is all that everyday work on the site needs.
+
 ### Set the production secrets
 
-Production reads `APP_URL` from `fly.toml`. The other four are Fly secrets.
+Production reads `APP_URL` from `fly.toml`. The other six are Fly secrets.
 
 ```sh
-# Copies the three Discord values from .env, so none is typed into the shell.
-grep -E '^(DISCORD_CLIENT_ID|DISCORD_CLIENT_SECRET|ADMIN_DISCORD_IDS)=' .env | fly secrets import --app purnkleen
+# Copies the five Discord values from .env, so none is typed into the shell.
+grep -E '^(DISCORD_CLIENT_ID|DISCORD_CLIENT_SECRET|ADMIN_DISCORD_IDS|DISCORD_BOT_TOKEN|DISCORD_CHANNEL_ID)=' .env | fly secrets import --app purnkleen
 
 # Production gets a session secret of its own.
 fly secrets set SESSION_SECRET="$(openssl rand -base64 32)" --app purnkleen
 ```
 
-Each command restarts the machine. `fly secrets list` then shows the four names.
+Each command restarts the machine. `fly secrets list` then shows the six names.
+
+In production a night is not announced without the bot's token and channel: the form says "Discord not reached" until both are set.
 
 Changing `SESSION_SECRET` logs everyone out, because the cookies sealed with the old one no longer open.
 
@@ -156,10 +186,12 @@ Check the [RSI roster](https://robertsspaceindustries.com/en/orgs/PNK/members) b
 
 ### Announcing a crew night
 
-`/admin/crew-night` announces the next crew night. An admin picks a date, types a time on their own clock and becomes the host. The front page then shows the night to everyone in their own time zone.
+`/admin/crew-night` announces the next crew night. An admin picks a date, types a time on their own clock and becomes the host. The front page then shows the night to everyone in their own time zone, and the bot posts it to #lobby on Discord.
 
 - The form needs JavaScript: the browser turns the date and the time into a UTC instant, because the server does not know the admin's time zone.
 - A night cannot be edited or cancelled once it is announced.
+- The post in Discord mentions the host and nobody else. Its date and time read in each reader's own time zone.
+- Announcing is all or nothing. If Discord refuses the post, or has not answered within 5 seconds, the night is not kept and the form says "Discord not reached". Press Announce again. `fly logs` has one line that starts `discord post:` and says why.
 - There is one night at a time. While one is current, which lasts until 4 hours after its start, the page has no form.
 
 ### Trying it locally
