@@ -10,7 +10,6 @@ export const ANNOUNCE = {
   /** What the front page's panel and the admin page call the way here. */
   link: "Announce crew night",
   title: "Admin // Crew night",
-  /** The Discord half becomes true when the announcement is posted to Discord. */
   intro:
     "Announce the next crew night. It goes on the front page and to the org channel on Discord, with you as host.",
   frameTitle: "Announce",
