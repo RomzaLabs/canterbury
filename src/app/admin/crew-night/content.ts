@@ -38,4 +38,9 @@ export const REFUSALS = {
   past: { label: "Date has passed", text: "Pick a date and time that are still ahead." },
   /** Under the time: it cannot be read. */
   time: { label: "Check the time", text: "Write the time as 19:00, on the 24-hour clock." },
+  /** Above the fields: the bot's post to Discord failed, so the night was not kept. */
+  discord: {
+    label: "Discord not reached",
+    text: "Nothing was announced. Press Announce again in a minute.",
+  },
 } as const;
