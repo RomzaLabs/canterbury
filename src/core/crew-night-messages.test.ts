@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { announcement, rsvpPress } from "./crew-night-messages";
+import { announcement, rsvpPress, rsvpReply } from "./crew-night-messages";
 
 /** Saturday 26 December 2026, 19:00 in Los Angeles: 1798340400 in Unix seconds. */
 const START = new Date("2026-12-27T03:00:00Z");
@@ -105,4 +105,52 @@ describe("rsvpPress", () => {
   ])("reads nothing from an ID that %s", (_, customId) => {
     expect(rsvpPress(customId)).toBeUndefined();
   });
+});
+
+describe("rsvpReply", () => {
+  /** The answer went in, for the night that starts at `START`. */
+  const taken = {
+    ok: true,
+    night: {
+      id: NIGHT,
+      startsAt: START,
+      hostUserId: 1,
+      announcedAt: new Date("2026-12-20T18:00:00Z"),
+      discordMessageId: null,
+    },
+  } as const;
+
+  it("tells a member who is in when the night starts, as a full date and time", () => {
+    expect(rsvpReply("IN", taken)).toBe("You’re in for crew night, <t:1798340400:F>.");
+  });
+
+  it("tells a member who is out which day they are out for", () => {
+    expect(rsvpReply("OUT", taken)).toBe("Got it. You’re out for crew night on <t:1798340400:D>.");
+  });
+
+  it("names the start of the night that was answered", () => {
+    const later = {
+      ...taken,
+      night: { ...taken.night, startsAt: new Date("2027-01-03T03:00:00Z") },
+    };
+
+    expect(rsvpReply("IN", later)).toContain("<t:1798945200:F>");
+    expect(rsvpReply("OUT", later)).toContain("<t:1798945200:D>");
+  });
+
+  it.each(["IN", "OUT"] as const)(
+    "tells an account that is not linked who to ask, whichever button it pressed (%s)",
+    (status) => {
+      expect(rsvpReply(status, { ok: false, error: "not-member" })).toBe(
+        "You’re not linked as an official member of the org. Please reach out to @rommel.",
+      );
+    },
+  );
+
+  it.each(["IN", "OUT"] as const)(
+    "says a night that is over already happened, whichever button was pressed (%s)",
+    (status) => {
+      expect(rsvpReply(status, { ok: false, error: "over" })).toBe("This event already happened.");
+    },
+  );
 });
