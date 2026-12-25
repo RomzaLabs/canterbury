@@ -5,10 +5,14 @@
  *
  * A start goes into Discord's timestamp tags as Unix seconds. Discord shows a
  * tag in each reader's own time zone: `F` is the full date and time, and `R`
- * is how far off it is, as in "in 3 days".
+ * is how far off it is, as in "in 3 days", and `D` is the date alone.
  */
 
 import type { RsvpStatus } from "@/db/schema";
+import type { RsvpResult } from "./crew-nights";
+
+/** A night's start as Discord's timestamp tags take it: Unix seconds. */
+const unixSeconds = (date: Date) => Math.floor(date.getTime() / 1000);
 
 /** A button that opens an address. It sends nothing to the app. */
 export interface LinkButton {
@@ -71,7 +75,7 @@ export function announcement(night: {
   hostDiscordId: string;
   siteUrl: string;
 }): BotMessage {
-  const start = Math.floor(night.startsAt.getTime() / 1000);
+  const start = unixSeconds(night.startsAt);
 
   return {
     content: `**Crew night** // <t:${start}:F> (<t:${start}:R>)\nHost: <@${night.hostDiscordId}>`,
@@ -82,4 +86,24 @@ export function announcement(night: {
       { label: "Open purnkleen.com", url: night.siteUrl },
     ],
   };
+}
+
+/**
+ * What the bot says back to someone who pressed an RSVP button, given what
+ * `setRsvp` made of the press. Only the presser sees it.
+ *
+ * `over` covers a night that has no row as well: either way there is nothing
+ * left to answer.
+ */
+export function rsvpReply(status: RsvpStatus, result: RsvpResult): string {
+  if (!result.ok) {
+    return result.error === "not-member"
+      ? "You’re not linked as an official member of the org. Please reach out to @rommel."
+      : "This event already happened.";
+  }
+
+  const start = unixSeconds(result.night.startsAt);
+  return status === "IN"
+    ? `You’re in for crew night, <t:${start}:F>.`
+    : `Got it. You’re out for crew night on <t:${start}:D>.`;
 }
