@@ -8,6 +8,8 @@
  * is how far off it is, as in "in 3 days".
  */
 
+import type { RsvpStatus } from "@/db/schema";
+
 /** A button that opens an address. It sends nothing to the app. */
 export interface LinkButton {
   label: string;
@@ -38,11 +40,21 @@ export interface BotMessage {
   buttons: Button[];
 }
 
+/** How each answer is written in a button's ID. */
+const ANSWERS = { IN: "in", OUT: "out" } as const satisfies Record<RsvpStatus, string>;
+
+/** The ID of the button that gives this answer for this night: `rsvp:in:7`. */
+const rsvpButtonId = (status: RsvpStatus, nightId: number) => `rsvp:${ANSWERS[status]}:${nightId}`;
+
 /**
- * The announcement of a night: when it starts and who hosts it, with a button
- * to the site at `siteUrl`. It mentions the host and nobody else.
+ * The announcement of a night: when it starts and who hosts it. It mentions
+ * the host and nobody else.
+ *
+ * Its buttons are "I’m in" and "Can’t make it", each naming the night by its
+ * row ID, and then a link to the site at `siteUrl`.
  */
 export function announcement(night: {
+  nightId: number;
   startsAt: Date;
   hostDiscordId: string;
   siteUrl: string;
@@ -52,6 +64,10 @@ export function announcement(night: {
   return {
     content: `**Crew night** // <t:${start}:F> (<t:${start}:R>)\nHost: <@${night.hostDiscordId}>`,
     mentions: [night.hostDiscordId],
-    buttons: [{ label: "Open purnkleen.com", url: night.siteUrl }],
+    buttons: [
+      { label: "I’m in", style: "success", customId: rsvpButtonId("IN", night.nightId) },
+      { label: "Can’t make it", style: "secondary", customId: rsvpButtonId("OUT", night.nightId) },
+      { label: "Open purnkleen.com", url: night.siteUrl },
+    ],
   };
 }

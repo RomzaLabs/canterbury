@@ -60,6 +60,7 @@ async function postToDiscord(night: CrewNight, host: User): Promise<string | "of
   return createMessage(
     bot,
     announcement({
+      nightId: night.id,
       startsAt: night.startsAt,
       hostDiscordId: host.discordId,
       siteUrl: appUrl().origin,
