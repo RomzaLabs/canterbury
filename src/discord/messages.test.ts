@@ -98,7 +98,7 @@ describe("createMessage", () => {
     expect(body.allowed_mentions).toEqual({ parse: [], users: [HOST] });
   });
 
-  it("sends each button as a link button, in one row", async () => {
+  it("sends a button that opens an address as a link button", async () => {
     const fetcher = fetchAnswering(json({ id: POSTED }));
     await createMessage(BOT, MESSAGE, fetcher);
 
@@ -110,6 +110,38 @@ describe("createMessage", () => {
           { type: 2, style: 5, label: "Open purnkleen.com", url: "https://purnkleen.com" },
         ],
       },
+    ]);
+  });
+
+  it("sends a button that can be pressed with its style and its ID, and no address", async () => {
+    const fetcher = fetchAnswering(json({ id: POSTED }));
+    const buttons = [
+      { label: "I’m in", style: "success", customId: "rsvp:in:7" },
+      { label: "Can’t make it", style: "secondary", customId: "rsvp:out:7" },
+    ] as const;
+    await createMessage(BOT, { ...MESSAGE, buttons: [...buttons] }, fetcher);
+
+    const body = JSON.parse(String(fetcher.mock.calls[0][1]?.body));
+    // Discord's numbers: 3 is the green Success style and 2 the grey Secondary.
+    expect(body.components[0].components).toEqual([
+      { type: 2, style: 3, label: "I’m in", custom_id: "rsvp:in:7" },
+      { type: 2, style: 2, label: "Can’t make it", custom_id: "rsvp:out:7" },
+    ]);
+  });
+
+  it("sends every button in one row, in the order it was given", async () => {
+    const fetcher = fetchAnswering(json({ id: POSTED }));
+    const buttons = [
+      { label: "I’m in", style: "success", customId: "rsvp:in:7" } as const,
+      ...MESSAGE.buttons,
+    ];
+    await createMessage(BOT, { ...MESSAGE, buttons }, fetcher);
+
+    const body = JSON.parse(String(fetcher.mock.calls[0][1]?.body));
+    expect(body.components).toHaveLength(1);
+    expect(body.components[0].components.map((button: { label: string }) => button.label)).toEqual([
+      "I’m in",
+      "Open purnkleen.com",
     ]);
   });
 
