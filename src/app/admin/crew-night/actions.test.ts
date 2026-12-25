@@ -251,8 +251,29 @@ describe("announce", () => {
     it("links the message to the site", async () => {
       await post({ startsAt: SATURDAY });
 
+      expect(posted(discord).components[0].components.at(-1)).toMatchObject({
+        label: "Open purnkleen.com",
+        url: "https://purnkleen.com",
+      });
+    });
+
+    it("gives the message the two RSVP buttons, each naming the night it saved", async () => {
+      // A night from a week ago, so the new night's ID is not the table's first.
+      const lastWeek = new Date(NOW.getTime() - 7 * 24 * HOUR);
+      announceNight(
+        getDb(),
+        { startsAt: lastWeek, hostUserId: rowId(KELL) ?? 0 },
+        new Date(lastWeek.getTime() - 24 * HOUR),
+      );
+
+      await post({ startsAt: SATURDAY });
+
+      const saved = nights().find((night) => night.discordMessageId === POSTED);
+      expect(saved).toBeDefined();
       expect(posted(discord).components[0].components).toMatchObject([
-        { label: "Open purnkleen.com", url: "https://purnkleen.com" },
+        { label: "I’m in", custom_id: `rsvp:in:${saved?.id}` },
+        { label: "Can’t make it", custom_id: `rsvp:out:${saved?.id}` },
+        { label: "Open purnkleen.com" },
       ]);
     });
 
@@ -285,7 +306,7 @@ describe("announce", () => {
       });
 
       expect(await post({ startsAt: SATURDAY })).toBe("refused: discord");
-      expect(answered).toEqual({ ok: true });
+      expect(answered).toMatchObject({ ok: true });
       expect(answers()).toEqual([]);
       expect(nights()).toEqual([]);
     });

@@ -1,6 +1,6 @@
 # canterbury
 
-Version 0.14.0
+Version 0.15.0
 
 Pur N' Kleen: a worker-owned Star Citizen hauling co-op.
 
@@ -12,7 +12,7 @@ This repo is the rebuild of purnkleen.com. One TypeScript app holds the website,
 - [EVA-UI](https://www.ff.bio/r/eva-ui.json) for the look, installed with the shadcn CLI into `src/components/evangelion`
 - Drizzle ORM on SQLite in WAL mode
 - Litestream backing the database up to a Tigris bucket
-- Fly.io for hosting, one machine that stops when idle
+- Fly.io for hosting, one machine that is suspended when idle
 
 ## Local setup
 
@@ -55,7 +55,7 @@ CI runs `lint`, `format:check`, `typecheck`, `test` and `build` on every pull re
 | `src/app`        | Pages and route handlers                                                           |
 | `src/core`       | Logic shared by the website and the Discord bot                                    |
 | `src/auth`       | Discord login                                                                      |
-| `src/discord`    | The bot's posts to Discord                                                         |
+| `src/discord`    | The bot: its posts to Discord and its answers to button presses                    |
 | `src/db`         | Schema, connection, the migration runner and the seed                              |
 | `src/components` | EVA-UI as the shadcn CLI installed it, the component kit and each page's own parts |
 | `drizzle`        | Generated SQL migrations                                                           |
@@ -71,7 +71,7 @@ In production the server applies pending migrations as it starts, so a deploy is
 
 ## Environment variables
 
-`.env.example` lists every variable. Locally only `DATABASE_PATH` is needed to start the site. Discord login also needs `APP_URL` and the four variables below it, and the bot needs the two after those; [Discord application](#discord-application) says where each value comes from.
+`.env.example` lists every variable. Locally only `DATABASE_PATH` is needed to start the site. Discord login also needs `APP_URL` and the four variables below it, and the bot posts with the two after those. Production also needs `DISCORD_PUBLIC_KEY`, to take a press of a button in Discord. [Discord application](#discord-application) says where each value comes from.
 
 | Variable                | Where it is set    | Purpose                                                                                              |
 | ----------------------- | ------------------ | ---------------------------------------------------------------------------------------------------- |
@@ -83,6 +83,7 @@ In production the server applies pending migrations as it starts, so a deploy is
 | `ADMIN_DISCORD_IDS`     | `.env`, Fly secret | Comma-separated Discord IDs of the admins                                                            |
 | `DISCORD_BOT_TOKEN`     | `.env`, Fly secret | The bot's token, used to post messages                                                               |
 | `DISCORD_CHANNEL_ID`    | `.env`, Fly secret | The org channel the bot posts to, #lobby                                                             |
+| `DISCORD_PUBLIC_KEY`    | `.env`, Fly secret | The application's public key, which proves that a button press came from Discord                     |
 | `BUCKET_NAME`           | Fly secret         | Tigris bucket that holds the backups                                                                 |
 | `AWS_ACCESS_KEY_ID`     | Fly secret         | Tigris access key                                                                                    |
 | `AWS_SECRET_ACCESS_KEY` | Fly secret         | Tigris secret key                                                                                    |
@@ -129,6 +130,8 @@ The site asks for the `identify` scope when it sends someone to Discord, so ther
    ADMIN_DISCORD_IDS=<admin ID>,<another admin ID>
    ```
 
+   Put the admin who links people first. The bot names that one when someone who is not linked presses a button in Discord.
+
 ### Add the bot
 
 The bot posts a crew night to the org channel, #lobby, when an admin announces it.
@@ -154,23 +157,56 @@ The bot posts a crew night to the org channel, #lobby, when an admin announces i
 
 With both set, announcing a night locally posts to the real channel. With the token left empty, the night is saved and nothing is posted, which is all that everyday work on the site needs.
 
+Do not press the buttons on a post made from a local machine. Discord sends every press to production, which reads the night's ID against its own nights.
+
+### Add the public key
+
+The announcement has two buttons, "I’m in" and "Can’t make it". Discord sends each press to the site and signs it. The site checks the signature with the application's public key and turns away anything else.
+
+1. On the **General Information** tab, copy the public key.
+2. Add it to `.env`:
+
+   ```sh
+   DISCORD_PUBLIC_KEY=<public key>
+   ```
+
+Discord cannot reach a local machine, so nothing local uses the key. It is in `.env` so that the next command copies it to Fly with the rest.
+
 ### Set the production secrets
 
-Production reads `APP_URL` from `fly.toml`. The other six are Fly secrets.
+Production reads `APP_URL` from `fly.toml`. The other seven are Fly secrets.
 
 ```sh
-# Copies the five Discord values from .env, so none is typed into the shell.
-grep -E '^(DISCORD_CLIENT_ID|DISCORD_CLIENT_SECRET|ADMIN_DISCORD_IDS|DISCORD_BOT_TOKEN|DISCORD_CHANNEL_ID)=' .env | fly secrets import --app purnkleen
+# Copies the six Discord values from .env, so none is typed into the shell.
+grep -E '^(DISCORD_CLIENT_ID|DISCORD_CLIENT_SECRET|ADMIN_DISCORD_IDS|DISCORD_BOT_TOKEN|DISCORD_CHANNEL_ID|DISCORD_PUBLIC_KEY)=' .env | fly secrets import --app purnkleen
 
 # Production gets a session secret of its own.
 fly secrets set SESSION_SECRET="$(openssl rand -base64 32)" --app purnkleen
 ```
 
-Each command restarts the machine. `fly secrets list` then shows the six names.
+Each command restarts the machine. `fly secrets list` then shows the seven names.
 
 In production a night is not announced without the bot's token and channel: the form says "Discord not reached" until both are set.
 
 Changing `SESSION_SECRET` logs everyone out, because the cookies sealed with the old one no longer open.
+
+### Point Discord at the site
+
+Do this once, after `DISCORD_PUBLIC_KEY` is a Fly secret and the site is deployed.
+
+1. On the **General Information** tab, set "Interactions Endpoint URL" to:
+
+   ```
+   https://purnkleen.com/api/discord/interactions
+   ```
+
+2. Save. Discord sends a test request as it saves, and refuses the address if the answer is wrong.
+
+If Discord refuses it, check that `fly secrets list` shows `DISCORD_PUBLIC_KEY`, that the key in `.env` is the one on that tab, and that the deploy is live. A request with no signature gets status 401:
+
+```sh
+curl -i -X POST https://purnkleen.com/api/discord/interactions
+```
 
 ### Logging in on a phone
 
@@ -191,6 +227,8 @@ Check the [RSI roster](https://robertsspaceindustries.com/en/orgs/PNK/members) b
 - The form needs JavaScript: the browser turns the date and the time into a UTC instant, because the server does not know the admin's time zone.
 - A night cannot be edited or cancelled once it is announced.
 - The post in Discord mentions the host and nobody else. Its date and time read in each reader's own time zone.
+- The post has two buttons, "I’m in" and "Can’t make it". A member's press goes into the same list the site shows, and pressing again changes the answer. Only the person who pressed sees the reply. The post itself does not change.
+- Only a member can answer. Anyone else who presses is sent to the first admin in `ADMIN_DISCORD_IDS`, and nothing is recorded. A press on the post of a night that is over records nothing either.
 - Announcing is all or nothing. If Discord refuses the post, or has not answered within 5 seconds, the night is not kept and the form says "Discord not reached". Press Announce again. `fly logs` has one line that starts `discord post:` and says why.
 - There is one night at a time. While one is current, which lasts until 4 hours after its start, the page has no form.
 
@@ -243,7 +281,9 @@ curl -i https://purnkleen.fly.dev/healthz
 fly secrets list                         # names only, never values
 ```
 
-The machine stops after a few minutes without traffic and starts again on the next request. That first request waits for the machine to boot, about 8 seconds when measured; requests after it are fast.
+Fly suspends the machine after about five minutes without traffic and resumes it on the next request. It is suspended and not stopped because of the buttons in Discord: Discord waits 3 seconds for an answer, and a stopped machine took about 8 seconds to boot when measured.
+
+A deploy or maintenance at Fly drops the suspended machine's snapshot, so the next request after one waits for a full boot. A button pressed in Discord at that moment fails once, with "didn't respond in time", and works on the second press.
 
 ## Backups and restore
 

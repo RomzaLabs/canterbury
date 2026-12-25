@@ -34,6 +34,10 @@ yarn-error.log*
 .env*.local
 .env
 
+# editor swap files: one made while .env is open holds a copy of it
+*.swp
+*.swo
+
 # sqlite databases
 *.db
 *.db-shm

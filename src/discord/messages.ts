@@ -1,10 +1,10 @@
-import type { BotMessage } from "@/core/crew-night-messages";
+import type { BotMessage, Button } from "@/core/crew-night-messages";
 import type { Bot } from "./config";
 
 /**
  * The one request the bot makes, written out by hand: Discord's "create
  * message". There is no connection to hold open, so it works on a machine
- * that stops when it is idle.
+ * that sleeps when it is idle.
  *
  * The address is fixed but for the channel, so the token can only ever go to
  * discord.com. Discord's reference:
@@ -23,6 +23,19 @@ const TIMEOUT_MS = 5_000;
 const ACTION_ROW = 1;
 const BUTTON = 2;
 const LINK_STYLE = 5;
+const PRESS_STYLES = { success: 3, secondary: 2 } as const;
+
+/**
+ * A button as Discord takes it. One that opens an address carries the address.
+ * One that can be pressed carries its ID, which Discord sends back with the
+ * press.
+ */
+function component(button: Button) {
+  const shared = { type: BUTTON, label: button.label };
+  return "url" in button
+    ? { ...shared, style: LINK_STYLE, url: button.url }
+    : { ...shared, style: PRESS_STYLES[button.style], custom_id: button.customId };
+}
 
 /**
  * Posts a message to the org channel and answers with its ID. Undefined when
@@ -55,12 +68,7 @@ export async function createMessage(
         components: [
           {
             type: ACTION_ROW,
-            components: message.buttons.map((button) => ({
-              type: BUTTON,
-              style: LINK_STYLE,
-              label: button.label,
-              url: button.url,
-            })),
+            components: message.buttons.map(component),
           },
         ],
       }),
