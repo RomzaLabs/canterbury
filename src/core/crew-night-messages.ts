@@ -47,6 +47,18 @@ const ANSWERS = { IN: "in", OUT: "out" } as const satisfies Record<RsvpStatus, s
 const rsvpButtonId = (status: RsvpStatus, nightId: number) => `rsvp:${ANSWERS[status]}:${nightId}`;
 
 /**
+ * What a pressed button's ID says: the answer, and the row ID of the night it
+ * is for. Undefined when the ID is not one `announcement` writes. The night
+ * may still be one that has no row.
+ */
+export function rsvpPress(customId: string): { status: RsvpStatus; nightId: number } | undefined {
+  const [, answer, night] = /^rsvp:(in|out):(\d+)$/.exec(customId) ?? [];
+  if (answer === undefined) return undefined;
+
+  return { status: answer === ANSWERS.IN ? "IN" : "OUT", nightId: Number(night) };
+}
+
+/**
  * The announcement of a night: when it starts and who hosts it. It mentions
  * the host and nobody else.
  *
