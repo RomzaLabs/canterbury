@@ -115,13 +115,16 @@ export function hostName(db: Db, night: Pick<CrewNight, "hostUserId">): string {
 }
 
 /**
- * What an RSVP came to. Nothing is written unless it is `ok`.
+ * What an RSVP came to. Nothing is written unless it is `ok`, which comes
+ * with the night that was answered: a reply in Discord names its start.
  *
  * - `not-member`: no admin has linked this Discord account, or it has no row.
  * - `over`: the night is not the current night.
  */
 export type RsvpResult =
-  { ok: true } | { ok: false; error: "not-member" } | { ok: false; error: "over" };
+  | { ok: true; night: CrewNight }
+  | { ok: false; error: "not-member" }
+  | { ok: false; error: "over" };
 
 /**
  * Records at `now` that the member with this Discord ID is in or out for a
@@ -138,14 +141,16 @@ export function setRsvp(
 ): RsvpResult {
   const user = findByDiscordId(db, rsvp.discordId);
   if (user === undefined || !isMember(user)) return { ok: false, error: "not-member" };
-  if (currentNight(db, now)?.id !== rsvp.nightId) return { ok: false, error: "over" };
+
+  const night = currentNight(db, now);
+  if (night === undefined || night.id !== rsvp.nightId) return { ok: false, error: "over" };
 
   const answer = { status: rsvp.status, source: rsvp.source, updatedAt: now };
   db.insert(crewNightRsvps)
     .values({ nightId: rsvp.nightId, userId: user.id, ...answer })
     .onConflictDoUpdate({ target: [crewNightRsvps.nightId, crewNightRsvps.userId], set: answer })
     .run();
-  return { ok: true };
+  return { ok: true, night };
 }
 
 /**
