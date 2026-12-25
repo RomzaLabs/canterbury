@@ -289,7 +289,8 @@ describe("setRsvp", () => {
       now,
     );
 
-    expect(result).toEqual({ ok: true });
+    // The night comes back with the answer: a reply in Discord names its start.
+    expect(result).toMatchObject({ ok: true, night: { id: nightId, startsAt: start } });
     expect(db.select().from(crewNightRsvps).all()).toEqual([
       { nightId, userId: kell.id, status: "IN", source: "SITE", updatedAt: now },
     ]);
@@ -306,7 +307,7 @@ describe("setRsvp", () => {
       after(start, -DAY),
     );
 
-    expect(result).toEqual({ ok: true });
+    expect(result).toMatchObject({ ok: true, night: { id: nightId, startsAt: start } });
     expect(db.select().from(crewNightRsvps).all()).toMatchObject([
       { userId: owen.id, status: "OUT", source: "DISCORD" },
     ]);
@@ -321,7 +322,7 @@ describe("setRsvp", () => {
 
     const result = setRsvp(db, { nightId, discordId, status: "OUT", source: "DISCORD" }, later);
 
-    expect(result).toEqual({ ok: true });
+    expect(result).toMatchObject({ ok: true, night: { id: nightId, startsAt: start } });
     expect(db.select().from(crewNightRsvps).all()).toEqual([
       { nightId, userId, status: "OUT", source: "DISCORD", updatedAt: later },
     ]);

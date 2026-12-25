@@ -285,7 +285,7 @@ describe("announce", () => {
       });
 
       expect(await post({ startsAt: SATURDAY })).toBe("refused: discord");
-      expect(answered).toEqual({ ok: true });
+      expect(answered).toMatchObject({ ok: true });
       expect(answers()).toEqual([]);
       expect(nights()).toEqual([]);
     });
