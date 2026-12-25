@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { botSettings } from "./config";
+import { botSettings, publicKey } from "./config";
 
 const TOKEN = "the-bot-token";
 const CHANNEL = "133959356424257536";
@@ -65,5 +65,36 @@ describe("the bot's settings", () => {
     vi.stubEnv("DISCORD_BOT_TOKEN", "another-token");
 
     expect(botSettings()).toEqual({ token: "another-token", channelId: CHANNEL });
+  });
+});
+
+describe("the application's public key", () => {
+  const KEY = "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c";
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("is the variable's value", () => {
+    vi.stubEnv("DISCORD_PUBLIC_KEY", KEY);
+
+    expect(publicKey()).toBe(KEY);
+  });
+
+  it.each([
+    ["not set", undefined],
+    ["empty, as .env.example ships it", ""],
+  ])("is undefined when the variable is %s", (_, value) => {
+    vi.stubEnv("DISCORD_PUBLIC_KEY", value);
+
+    expect(publicKey()).toBeUndefined();
+  });
+
+  it("is read when it is asked for, not when the module loads", () => {
+    vi.stubEnv("DISCORD_PUBLIC_KEY", KEY);
+    publicKey();
+    vi.stubEnv("DISCORD_PUBLIC_KEY", "another-key");
+
+    expect(publicKey()).toBe("another-key");
   });
 });
