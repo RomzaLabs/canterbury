@@ -1,7 +1,9 @@
+import { parseAdminIds } from "@/core/admin";
+
 /**
- * The variables the bot runs on: two it posts with, and the key that proves a
- * button press came from Discord. Each is read when it is asked for, never
- * when this module loads, so `next build` needs none of them.
+ * The variables the bot runs on: two it posts with, the key that proves a
+ * button press came from Discord, and the admin list. Each is read when it is
+ * asked for, never when this module loads, so `next build` needs none of them.
  */
 
 /** The bot's token, and the org channel it posts to. */
@@ -38,4 +40,13 @@ export function botSettings(): BotSettings {
  */
 export function publicKey(): string | undefined {
   return process.env.DISCORD_PUBLIC_KEY || undefined;
+}
+
+/**
+ * The Discord ID of the admin a reply sends people to: the first one in
+ * `ADMIN_DISCORD_IDS`. Undefined when the list is empty.
+ */
+export function contactId(): string | undefined {
+  const [first] = parseAdminIds(process.env.ADMIN_DISCORD_IDS);
+  return first;
 }

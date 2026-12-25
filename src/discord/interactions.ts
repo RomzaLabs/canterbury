@@ -38,11 +38,15 @@ function field(value: unknown, key: string): unknown {
  * whether they are a member and whether the night is current. The reply says
  * what came of it, to the presser alone. The presser is the server member
  * Discord names, so a press from outside a server is not taken.
+ *
+ * `contactId` is the Discord ID of the admin that someone who is not linked
+ * is sent to.
  */
 export function answerInteraction(
   db: Db,
   interaction: unknown,
   now: Date,
+  contactId?: string,
 ): InteractionAnswer | undefined {
   const type = field(interaction, "type");
   if (type === PING) return { type: PONG };
@@ -57,6 +61,6 @@ export function answerInteraction(
   const result = setRsvp(db, { ...press, discordId, source: "DISCORD" }, now);
   return {
     type: MESSAGE,
-    data: { content: rsvpReply(press.status, result), flags: EPHEMERAL },
+    data: { content: rsvpReply(press.status, result, contactId), flags: EPHEMERAL },
   };
 }

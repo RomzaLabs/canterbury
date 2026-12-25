@@ -94,11 +94,16 @@ export function announcement(night: {
  *
  * `over` covers a night that has no row as well: either way there is nothing
  * left to answer.
+ *
+ * Someone who is not linked is sent to the admin with the Discord ID
+ * `contactId`, as a mention they can click. Nobody else sees the reply, so the
+ * mention pings no one. With no ID it names Rommel in plain text.
  */
-export function rsvpReply(status: RsvpStatus, result: RsvpResult): string {
+export function rsvpReply(status: RsvpStatus, result: RsvpResult, contactId?: string): string {
   if (!result.ok) {
+    const contact = contactId === undefined ? "@rommel" : `<@${contactId}>`;
     return result.error === "not-member"
-      ? "You’re not linked as an official member of the org. Please reach out to @rommel."
+      ? `You’re not linked as an official member of the org. Please reach out to ${contact}.`
       : "This event already happened.";
   }
 

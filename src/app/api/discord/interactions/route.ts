@@ -1,5 +1,5 @@
 import { getDb } from "@/db";
-import { publicKey } from "@/discord/config";
+import { contactId, publicKey } from "@/discord/config";
 import { answerInteraction } from "@/discord/interactions";
 import { isSigned } from "@/discord/signature";
 
@@ -38,6 +38,6 @@ export async function POST(request: Request) {
     return new Response(null, { status: 400 });
   }
 
-  const answer = answerInteraction(getDb(), interaction, new Date());
+  const answer = answerInteraction(getDb(), interaction, new Date(), contactId());
   return answer === undefined ? new Response(null, { status: 400 }) : Response.json(answer);
 }
