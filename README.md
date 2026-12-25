@@ -130,6 +130,8 @@ The site asks for the `identify` scope when it sends someone to Discord, so ther
    ADMIN_DISCORD_IDS=<admin ID>,<another admin ID>
    ```
 
+   Put the admin who links people first. The bot names that one when someone who is not linked presses a button in Discord.
+
 ### Add the bot
 
 The bot posts a crew night to the org channel, #lobby, when an admin announces it.
@@ -226,7 +228,7 @@ Check the [RSI roster](https://robertsspaceindustries.com/en/orgs/PNK/members) b
 - A night cannot be edited or cancelled once it is announced.
 - The post in Discord mentions the host and nobody else. Its date and time read in each reader's own time zone.
 - The post has two buttons, "I’m in" and "Can’t make it". A member's press goes into the same list the site shows, and pressing again changes the answer. Only the person who pressed sees the reply. The post itself does not change.
-- Only a member can answer. Anyone else who presses is told to ask for a link, and nothing is recorded. A press on the post of a night that is over records nothing either.
+- Only a member can answer. Anyone else who presses is sent to the first admin in `ADMIN_DISCORD_IDS`, and nothing is recorded. A press on the post of a night that is over records nothing either.
 - Announcing is all or nothing. If Discord refuses the post, or has not answered within 5 seconds, the night is not kept and the form says "Discord not reached". Press Announce again. `fly logs` has one line that starts `discord post:` and says why.
 - There is one night at a time. While one is current, which lasts until 4 hours after its start, the page has no form.
 
