@@ -4,7 +4,7 @@ import type { Bot } from "./config";
 /**
  * The one request the bot makes, written out by hand: Discord's "create
  * message". There is no connection to hold open, so it works on a machine
- * that stops when it is idle.
+ * that sleeps when it is idle.
  *
  * The address is fixed but for the channel, so the token can only ever go to
  * discord.com. Discord's reference:

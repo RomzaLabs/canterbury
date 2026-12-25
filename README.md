@@ -12,7 +12,7 @@ This repo is the rebuild of purnkleen.com. One TypeScript app holds the website,
 - [EVA-UI](https://www.ff.bio/r/eva-ui.json) for the look, installed with the shadcn CLI into `src/components/evangelion`
 - Drizzle ORM on SQLite in WAL mode
 - Litestream backing the database up to a Tigris bucket
-- Fly.io for hosting, one machine that stops when idle
+- Fly.io for hosting, one machine that is suspended when idle
 
 ## Local setup
 
@@ -281,7 +281,9 @@ curl -i https://purnkleen.fly.dev/healthz
 fly secrets list                         # names only, never values
 ```
 
-The machine stops after a few minutes without traffic and starts again on the next request. That first request waits for the machine to boot, about 8 seconds when measured; requests after it are fast.
+Fly suspends the machine after about five minutes without traffic and resumes it on the next request. It is suspended and not stopped because of the buttons in Discord: Discord waits 3 seconds for an answer, and a stopped machine took about 8 seconds to boot when measured.
+
+A deploy or maintenance at Fly drops the suspended machine's snapshot, so the next request after one waits for a full boot. A button pressed in Discord at that moment fails once, with "didn't respond in time", and works on the second press.
 
 ## Backups and restore
 
