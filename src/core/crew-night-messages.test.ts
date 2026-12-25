@@ -5,9 +5,16 @@ import { announcement } from "./crew-night-messages";
 const START = new Date("2026-12-27T03:00:00Z");
 const HOST = "100000000000000001";
 const SITE = "https://purnkleen.com";
+/** The night's row ID. */
+const NIGHT = 7;
 
 describe("announcement", () => {
-  const message = announcement({ startsAt: START, hostDiscordId: HOST, siteUrl: SITE });
+  const message = announcement({
+    nightId: NIGHT,
+    startsAt: START,
+    hostDiscordId: HOST,
+    siteUrl: SITE,
+  });
 
   it("is the spec's two lines, with the start in Unix seconds and the host mentioned", () => {
     expect(message.content).toBe(
@@ -19,17 +26,49 @@ describe("announcement", () => {
     expect(message.mentions).toEqual([HOST]);
   });
 
-  it("has one button, which opens the site", () => {
-    expect(message.buttons).toEqual([{ label: "Open purnkleen.com", url: SITE }]);
+  it("has the two RSVP buttons, then the button that opens the site", () => {
+    expect(message.buttons.map((button) => button.label)).toEqual([
+      "I’m in",
+      "Can’t make it",
+      "Open purnkleen.com",
+    ]);
   });
 
-  it("points the button at the site it is given", () => {
+  it("makes “I’m in” green and “Can’t make it” grey", () => {
+    expect(message.buttons.slice(0, 2)).toMatchObject([
+      { label: "I’m in", style: "success" },
+      { label: "Can’t make it", style: "secondary" },
+    ]);
+  });
+
+  it("names the answer and the night in each RSVP button's ID", () => {
+    expect(message.buttons.slice(0, 2)).toMatchObject([
+      { customId: "rsvp:in:7" },
+      { customId: "rsvp:out:7" },
+    ]);
+  });
+
+  it("names the night it is given, not always the same one", () => {
+    const next = announcement({ nightId: 12, startsAt: START, hostDiscordId: HOST, siteUrl: SITE });
+
+    expect(next.buttons.slice(0, 2)).toMatchObject([
+      { customId: "rsvp:in:12" },
+      { customId: "rsvp:out:12" },
+    ]);
+  });
+
+  it("points the last button at the site it is given", () => {
     const local = announcement({
+      nightId: NIGHT,
       startsAt: START,
       hostDiscordId: HOST,
       siteUrl: "http://localhost:3000",
     });
 
-    expect(local.buttons).toEqual([{ label: "Open purnkleen.com", url: "http://localhost:3000" }]);
+    expect(message.buttons.at(-1)).toEqual({ label: "Open purnkleen.com", url: SITE });
+    expect(local.buttons.at(-1)).toEqual({
+      label: "Open purnkleen.com",
+      url: "http://localhost:3000",
+    });
   });
 });
