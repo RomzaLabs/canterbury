@@ -14,6 +14,19 @@ export interface LinkButton {
   url: string;
 }
 
+/**
+ * A button that sends a press to the app. Discord hands `customId` back with
+ * the press, so it says what was pressed. The style is its colour: `success`
+ * is green and `secondary` is grey.
+ */
+export interface PressButton {
+  label: string;
+  style: "success" | "secondary";
+  customId: string;
+}
+
+export type Button = LinkButton | PressButton;
+
 /** A message for the bot to post. */
 export interface BotMessage {
   content: string;
@@ -22,7 +35,7 @@ export interface BotMessage {
    * the content holds.
    */
   mentions: string[];
-  buttons: LinkButton[];
+  buttons: Button[];
 }
 
 /**
