@@ -106,6 +106,7 @@ beforeEach(() => {
   // Only the clock is held still.
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
   vi.stubEnv("DISCORD_PUBLIC_KEY", hex(discord.publicKey));
+  vi.stubEnv("ADMIN_DISCORD_IDS", `${ROMMEL},${KELL}`);
   vi.stubEnv("DATABASE_PATH", ":memory:");
   forgetDb();
   runMigrations();
@@ -248,19 +249,28 @@ describe("POST /api/discord/interactions", () => {
       expect(listed()).toEqual([]);
     });
 
-    it("tells an account that is not linked who to ask, and writes nothing", async () => {
+    it("sends an account that is not linked to the first admin, and writes nothing", async () => {
       const response = await POST(signed(press(`rsvp:in:${nightId}`, TESSA)));
 
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({
         type: 4,
         data: {
-          content:
-            "You’re not linked as an official member of the org. Please reach out to @rommel.",
+          content: `You’re not linked as an official member of the org. Please reach out to <@${ROMMEL}>.`,
           flags: 64,
         },
       });
       expect(answers()).toEqual([]);
+    });
+
+    it("names Rommel in plain text when no admin is set", async () => {
+      vi.stubEnv("ADMIN_DISCORD_IDS", undefined);
+
+      const response = await POST(signed(press(`rsvp:in:${nightId}`, TESSA)));
+
+      expect((await response.json()).data.content).toBe(
+        "You’re not linked as an official member of the org. Please reach out to @rommel.",
+      );
     });
 
     it("says a night that started more than 4 hours ago already happened", async () => {

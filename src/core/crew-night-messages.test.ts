@@ -147,6 +147,18 @@ describe("rsvpReply", () => {
     },
   );
 
+  it("mentions the admin it is given, so the name can be clicked", () => {
+    expect(rsvpReply("IN", { ok: false, error: "not-member" }, HOST)).toBe(
+      "You’re not linked as an official member of the org. Please reach out to <@100000000000000001>.",
+    );
+  });
+
+  it("names the admin in no other reply", () => {
+    expect(rsvpReply("IN", taken, HOST)).not.toContain(HOST);
+    expect(rsvpReply("OUT", taken, HOST)).not.toContain(HOST);
+    expect(rsvpReply("IN", { ok: false, error: "over" }, HOST)).not.toContain(HOST);
+  });
+
   it.each(["IN", "OUT"] as const)(
     "says a night that is over already happened, whichever button was pressed (%s)",
     (status) => {

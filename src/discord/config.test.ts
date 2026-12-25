@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { botSettings, publicKey } from "./config";
+import { botSettings, contactId, publicKey } from "./config";
 
 const TOKEN = "the-bot-token";
 const CHANNEL = "133959356424257536";
@@ -96,5 +96,32 @@ describe("the application's public key", () => {
     vi.stubEnv("DISCORD_PUBLIC_KEY", "another-key");
 
     expect(publicKey()).toBe("another-key");
+  });
+});
+
+describe("the admin a reply sends people to", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("is the one admin, when there is one", () => {
+    vi.stubEnv("ADMIN_DISCORD_IDS", "100000000000000001");
+
+    expect(contactId()).toBe("100000000000000001");
+  });
+
+  it("is the first admin in the list, when there are more", () => {
+    vi.stubEnv("ADMIN_DISCORD_IDS", " 100000000000000001, 300000000000000003");
+
+    expect(contactId()).toBe("100000000000000001");
+  });
+
+  it.each([
+    ["not set", undefined],
+    ["empty, as .env.example ships it", ""],
+  ])("is undefined when the admin list is %s", (_, value) => {
+    vi.stubEnv("ADMIN_DISCORD_IDS", value);
+
+    expect(contactId()).toBeUndefined();
   });
 });

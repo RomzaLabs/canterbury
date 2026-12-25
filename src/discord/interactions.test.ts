@@ -200,6 +200,16 @@ describe("answerInteraction", () => {
       expect(answers()).toEqual([]);
     });
 
+    it("mentions the admin to ask, when it is given one", () => {
+      const reply = answerInteraction(db, press(`rsvp:in:${nightId}`, TESSA), NOW, ROMMEL);
+
+      expect(reply).toEqual(
+        privately(
+          `You’re not linked as an official member of the org. Please reach out to <@${ROMMEL}>.`,
+        ),
+      );
+    });
+
     it("adds no row for the account", () => {
       answerInteraction(db, press(`rsvp:in:${nightId}`, STRANGER), NOW);
 
