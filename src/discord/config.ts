@@ -1,6 +1,7 @@
 /**
- * The two variables the bot posts with. Each is read when it is asked for,
- * never when this module loads, so `next build` needs neither.
+ * The variables the bot runs on: two it posts with, and the key that proves a
+ * button press came from Discord. Each is read when it is asked for, never
+ * when this module loads, so `next build` needs none of them.
  */
 
 /** The bot's token, and the org channel it posts to. */
@@ -26,4 +27,15 @@ export function botSettings(): BotSettings {
   if (!token) return process.env.NODE_ENV === "production" ? "unset" : "off";
   if (!channelId) return "unset";
   return { token, channelId };
+}
+
+/**
+ * The application's public key, as the developer portal shows it: 64 hex
+ * characters. Discord signs every button press with the private half.
+ *
+ * Undefined when it is not set. No press can be checked then, so none is
+ * taken.
+ */
+export function publicKey(): string | undefined {
+  return process.env.DISCORD_PUBLIC_KEY || undefined;
 }
