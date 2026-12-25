@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { announcement } from "./crew-night-messages";
+import { announcement, rsvpPress } from "./crew-night-messages";
 
 /** Saturday 26 December 2026, 19:00 in Los Angeles: 1798340400 in Unix seconds. */
 const START = new Date("2026-12-27T03:00:00Z");
@@ -70,5 +70,39 @@ describe("announcement", () => {
       label: "Open purnkleen.com",
       url: "http://localhost:3000",
     });
+  });
+});
+
+describe("rsvpPress", () => {
+  it("reads the answer and the night from a button's ID", () => {
+    expect(rsvpPress("rsvp:in:7")).toEqual({ status: "IN", nightId: 7 });
+    expect(rsvpPress("rsvp:out:7")).toEqual({ status: "OUT", nightId: 7 });
+  });
+
+  it("reads back what the announcement wrote", () => {
+    const { buttons } = announcement({
+      nightId: 31,
+      startsAt: START,
+      hostDiscordId: HOST,
+      siteUrl: SITE,
+    });
+    const ids = buttons.flatMap((button) => ("customId" in button ? [button.customId] : []));
+
+    expect(ids.map(rsvpPress)).toEqual([
+      { status: "IN", nightId: 31 },
+      { status: "OUT", nightId: 31 },
+    ]);
+  });
+
+  it.each([
+    ["has no night", "rsvp:in:"],
+    ["has a night that is not a number", "rsvp:in:seven"],
+    ["has more after the night", "rsvp:in:7x"],
+    ["has more before it", "xrsvp:in:7"],
+    ["gives an answer that is neither in nor out", "rsvp:maybe:7"],
+    ["is another button's", "ping:7"],
+    ["is empty", ""],
+  ])("reads nothing from an ID that %s", (_, customId) => {
+    expect(rsvpPress(customId)).toBeUndefined();
   });
 });
