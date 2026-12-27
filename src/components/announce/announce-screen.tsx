@@ -6,6 +6,7 @@ import { Frame } from "@/components/pnk";
 import { currentNight, lastNight } from "@/core/crew-nights";
 import { getDb, type Db } from "@/db";
 import { AnnounceForm } from "./announce-form";
+import { CancelNight } from "./cancel-night";
 
 /** What the announce screen needs to know about the nights so far. */
 export interface AnnounceState {
@@ -33,8 +34,8 @@ const LINE = "font-mono text-[13px] leading-[1.4] text-(--eu-ink)";
  * The announce page: its title, what announcing does, and one Frame with the
  * form. Under the form a line says a night cannot be changed afterwards.
  *
- * While a night is current the frame holds no form, only a sentence that
- * says so.
+ * While a night is current the frame holds no form. It says so, and offers
+ * to cancel that night.
  *
  * The form is drawn by the browser, which knows the admin's time zone. With
  * JavaScript off there is none, and a line in its place says why.
@@ -56,7 +57,7 @@ export function AnnounceScreenView({ current, lastStartsAt }: AnnounceState) {
         </div>
         <Frame title={ANNOUNCE.frameTitle} className="min-w-0">
           {current ? (
-            <p className={LINE}>{ANNOUNCE.current}</p>
+            <CancelNight />
           ) : (
             <div className="flex flex-col gap-3.5">
               <noscript>
