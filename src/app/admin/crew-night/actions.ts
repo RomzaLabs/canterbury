@@ -6,19 +6,19 @@ import { adminIds, appUrl, sessionSecret } from "@/auth/config";
 import { readSession, SESSION_COOKIE } from "@/auth/session";
 import { isAdmin } from "@/core/admin";
 import { announcement } from "@/core/crew-night-messages";
-import { announceNight, removeNight, setDiscordMessageId } from "@/core/crew-nights";
+import { announceNight, currentNight, removeNight, setDiscordMessageId } from "@/core/crew-nights";
 import { findByDiscordId } from "@/core/users";
 import { getDb } from "@/db";
 import type { CrewNight, User } from "@/db/schema";
 import { botSettings } from "@/discord/config";
-import { createMessage } from "@/discord/messages";
+import { createMessage, deleteMessage } from "@/discord/messages";
 import { ANNOUNCE_URL } from "./content";
 
 /**
- * What the announce form posts to.
+ * What the forms on the announce page post to.
  *
- * An action can be posted to directly, from any address, by anyone. So it
- * checks for an admin itself, before it reads the form.
+ * An action can be posted to directly, from any address, by anyone. So each
+ * one checks for an admin itself, before it does anything else.
  */
 
 /**
@@ -107,4 +107,55 @@ export async function announce(form: FormData): Promise<AnnounceRefusal> {
   }
   if (messageId !== "off") setDiscordMessageId(getDb(), result.night.id, messageId);
   redirect("/");
+}
+
+/**
+ * Why a night was not cancelled, for the page to say.
+ *
+ * - `discord`: the bot could not delete its post from the org channel.
+ */
+export type CancelRefusal = "discord";
+
+/**
+ * Has the bot delete a night's post from the org channel. True when the night
+ * can go: its post is deleted, was gone already or never existed, or there is
+ * no bot to delete with.
+ */
+async function deleteFromDiscord(night: CrewNight): Promise<boolean> {
+  if (night.discordMessageId === null) return true;
+
+  const bot = botSettings();
+  if (bot === "off") return true;
+  if (bot === "unset") {
+    console.error("discord delete: DISCORD_BOT_TOKEN or DISCORD_CHANNEL_ID is not set");
+    return false;
+  }
+
+  return deleteMessage(bot, night.discordMessageId);
+}
+
+/**
+ * Cancels the current crew night, as if it was never announced. Any admin
+ * can, host or not, and a night that has started can still be cancelled.
+ *
+ * It reads nothing from the form. A night's ID would not say which night the
+ * admin saw: SQLite gives the next night the ID of one that was removed.
+ *
+ * Cancelling is all or nothing. The bot deletes its post first, because the
+ * post's buttons must not outlive the night. If that fails, nothing is
+ * removed and the page says so. Then the night goes, with every answer to it.
+ *
+ * It ends back on the announce page, which has its form again. With no
+ * current night there is nothing to cancel, and it ends there too.
+ */
+export async function cancel(): Promise<CancelRefusal> {
+  await requireAdmin();
+
+  const night = currentNight(getDb(), new Date());
+  if (night === undefined) redirect(ANNOUNCE_URL);
+
+  if (!(await deleteFromDiscord(night))) return "discord";
+
+  removeNight(getDb(), night.id);
+  redirect(ANNOUNCE_URL);
 }

@@ -21,11 +21,23 @@ export const ANNOUNCE = {
   /** `zone` is the browser's short name for its time zone, such as "PST". */
   timeHint: (zone: string) => `Your time, ${zone}.`,
   submit: "Announce",
-  note: "A night can’t be edited or cancelled once it is announced. To skip a week, announce nothing.",
-  /** In place of the form while a night is current. */
-  current: "A crew night is already announced. The next one can be announced when it is over.",
+  note: "A night can’t be edited once it is announced. To change it, cancel it and announce it again.",
   /** In place of the form with JavaScript off. */
   noScript: "This form needs JavaScript to read your time zone.",
+} as const;
+
+/** The cancel control, which the frame holds while a night is current. */
+export const CANCEL = {
+  /** Why there is no announce form. */
+  current:
+    "A crew night is already announced. The next one can be announced when it is over or cancelled.",
+  submit: "Cancel crew night",
+  note: "Cancelling removes the night, every answer to it and the post in Discord. It can’t be undone.",
+  /** Above the row: the bot could not delete its post, so the night was kept. */
+  failed: {
+    label: "Discord not reached",
+    text: "Nothing was cancelled. Press Cancel crew night again in a minute.",
+  },
 } as const;
 
 /**

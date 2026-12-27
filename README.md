@@ -1,6 +1,6 @@
 # canterbury
 
-Version 0.18.1
+Version 0.19.0
 
 Pur N' Kleen: a worker-owned Star Citizen hauling co-op.
 
@@ -225,12 +225,25 @@ Check the [RSI roster](https://robertsspaceindustries.com/en/orgs/PNK/members) b
 `/admin/crew-night` announces the next crew night. An admin picks a date, types a time on their own clock and becomes the host. The front page then shows the night to everyone in their own time zone, and the bot posts it to #lobby on Discord.
 
 - The form needs JavaScript: the browser turns the date and the time into a UTC instant, because the server does not know the admin's time zone.
-- A night cannot be edited or cancelled once it is announced.
+- A night cannot be edited once it is announced. To change it, cancel it and announce it again.
 - The post in Discord mentions the host and nobody else. Its date and time read in each reader's own time zone.
 - The post has two buttons, "I’m in" and "Can’t make it". A member's press goes into the same list the site shows, and pressing again changes the answer. Only the person who pressed sees the reply. The post itself does not change.
 - Only a member can answer. Anyone else who presses is sent to the first admin in `ADMIN_DISCORD_IDS`, and nothing is recorded. A press on the post of a night that is over records nothing either.
 - Announcing is all or nothing. If Discord refuses the post, or has not answered within 5 seconds, the night is not kept and the form says "Discord not reached". Press Announce again. `fly logs` has one line that starts `discord post:` and says why.
-- There is one night at a time. While one is current, which lasts until 4 hours after its start, the page has no form.
+- There is one night at a time. While one is current, which lasts until 4 hours after its start, the page has no form. It has "Cancel crew night" in its place.
+
+### Cancelling a crew night
+
+While a night is current, any admin can cancel it on `/admin/crew-night`, host or not. One press cancels: there is no confirm step, and it cannot be undone.
+
+- A cancelled night is gone as if it was never announced. The night and every answer to it are removed, and the bot deletes its post from #lobby. Nothing says that a night was cancelled.
+- A night that has started can still be cancelled.
+- The next night can be announced at once.
+- Cancelling is all or nothing. The bot deletes its post first. If Discord refuses, or has not answered within 5 seconds, nothing is removed and the page says "Discord not reached". Press the button again. `fly logs` has one line that starts `discord delete:` and says why.
+- A post that someone already deleted in Discord counts as deleted, and the night is removed.
+- A night with no post is removed without a request to Discord: the seed's night, or one announced locally with no bot token.
+- Outside production with no bot token, a night that has a post is removed and its post is left in Discord.
+- A "Ping the crew" post is not deleted. It stays in #lobby.
 
 ### Pinging the crew
 
