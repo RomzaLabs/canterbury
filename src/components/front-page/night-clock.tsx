@@ -29,8 +29,8 @@ const BLANK = ["  ", "  ", "  ", "  "];
 /** An empty value keeps the height of a filled one, so the row does not move when it fills. */
 const TILE = "uppercase [&_b]:min-h-[1em]";
 
-/** The design draws the digits at 64px below lg, where the kit's are 72px. */
-const DIGITS = "max-lg:[&_svg]:h-16!";
+/** Below lg the design draws the digits at 42px, so that four groups fit a phone. The kit's are 72px. */
+const DIGITS = "max-lg:[&_svg]:h-[42px]!";
 
 export interface NightClockViewProps {
   /** The name the host goes by. */
