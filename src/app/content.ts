@@ -33,6 +33,16 @@ export const CREW_NIGHT = {
   /** A member's one button: the first until they are in, the second after. */
   imIn: "I’m in",
   cantMakeIt: "Can’t make it",
+  /** The host's button. It has the bot mention everyone who is in. */
+  ping: "Ping the crew",
+  /** Under the buttons once a ping went out. `count` is how many people the bot mentioned. */
+  pinged: {
+    label: "Pinged",
+    text: (count: number) =>
+      `The bot mentioned ${count === 1 ? "1 person" : `${count} people`} in the org channel.`,
+  },
+  /** Under the buttons when the bot's post to Discord failed. */
+  pingFailed: { label: "Discord not reached", text: "Nobody was pinged. Try again in a minute." },
 } as const;
 
 export const CARD = {
