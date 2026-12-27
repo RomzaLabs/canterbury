@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import { createMessage } from "./messages";
+import { createMessage, deleteMessage } from "./messages";
 
 const BOT = { token: "the-bot-token", channelId: "133959356424257536" };
 const HOST = "100000000000000001";
@@ -237,6 +237,121 @@ describe("createMessage", () => {
       }),
     ];
     for (const fetcher of failures) await createMessage(BOT, MESSAGE, fetcher);
+
+    expect(logged).toHaveBeenCalledTimes(failures.length);
+    expect(JSON.stringify(logged.mock.calls)).not.toContain(BOT.token);
+  });
+});
+
+describe("deleteMessage", () => {
+  /** What Discord answers when it has deleted a message: nothing at all. */
+  const deleted = () => new Response(null, { status: 204 });
+
+  let logged: MockInstance<typeof console.error>;
+
+  beforeEach(() => {
+    // A failed delete logs one line. Kept out of the test output, and read below.
+    logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("says the message is gone once Discord has deleted it", async () => {
+    const fetcher = fetchAnswering(deleted());
+
+    expect(await deleteMessage(BOT, POSTED, fetcher)).toBe(true);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  it("deletes that message in the channel, on version 10 of Discord's API", async () => {
+    const fetcher = fetchAnswering(deleted());
+    await deleteMessage(BOT, POSTED, fetcher);
+
+    const [url, init] = fetcher.mock.calls[0];
+    expect(String(url)).toBe(
+      "https://discord.com/api/v10/channels/133959356424257536/messages/1453219876543210987",
+    );
+    expect(init?.method).toBe("DELETE");
+    expect(init?.body).toBeUndefined();
+  });
+
+  it("sends the token as a bot's, in a header and nowhere else", async () => {
+    const fetcher = fetchAnswering(deleted());
+    await deleteMessage(BOT, POSTED, fetcher);
+
+    const [url, init] = fetcher.mock.calls[0];
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bot the-bot-token");
+    expect(String(url)).not.toContain(BOT.token);
+  });
+
+  it("names itself as Discord asks a bot to", async () => {
+    const fetcher = fetchAnswering(deleted());
+    await deleteMessage(BOT, POSTED, fetcher);
+
+    const headers = new Headers(fetcher.mock.calls[0][1]?.headers);
+    expect(headers.get("User-Agent")).toMatch(/^DiscordBot \(https:\/\/purnkleen\.com, \S+\)$/);
+  });
+
+  it("counts a message that is already gone as deleted", async () => {
+    const fetcher = fetchAnswering(json({ message: "Unknown Message", code: 10008 }, 404));
+
+    expect(await deleteMessage(BOT, POSTED, fetcher)).toBe(true);
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the token is wrong", 401],
+    ["the bot may not delete in the channel", 403],
+    ["the bot is asking too fast", 429],
+    ["Discord is broken", 500],
+  ])("says the message is still there when %s", async (_, status) => {
+    const fetcher = fetchAnswering(json({ message: "refused", code: 0 }, status));
+
+    expect(await deleteMessage(BOT, POSTED, fetcher)).toBe(false);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the message is still there when Discord cannot be reached", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => {
+      throw new TypeError("fetch failed");
+    });
+
+    expect(await deleteMessage(BOT, POSTED, fetcher)).toBe(false);
+  });
+
+  it("gives up when Discord has not answered within 5 seconds, and not before", async () => {
+    vi.useFakeTimers();
+    let answer: boolean | "waiting" = "waiting";
+    void deleteMessage(BOT, POSTED, fetchHanging()).then((gone) => {
+      answer = gone;
+    });
+
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(answer).toBe("waiting");
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(answer).toBe(false);
+  });
+
+  it("logs one line for a delete that failed", async () => {
+    await deleteMessage(BOT, POSTED, fetchAnswering(json({ message: "Missing Access" }, 403)));
+
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(String(logged.mock.calls[0][0])).toMatch(/^discord delete: .*403/);
+  });
+
+  it("never logs the token, however the delete fails", async () => {
+    const failures = [
+      fetchAnswering(json({ message: "401: Unauthorized", code: 0 }, 401)),
+      vi.fn<typeof fetch>(async () => {
+        throw new TypeError("fetch failed");
+      }),
+    ];
+    for (const fetcher of failures) await deleteMessage(BOT, POSTED, fetcher);
 
     expect(logged).toHaveBeenCalledTimes(failures.length);
     expect(JSON.stringify(logged.mock.calls)).not.toContain(BOT.token);
