@@ -5,7 +5,7 @@ import { CREW_NIGHT } from "@/app/content";
 import { getViewer } from "@/auth/current";
 import type { Viewer } from "@/auth/viewer";
 import { Button, Frame } from "@/components/pnk";
-import { currentNight, hostName, listIn } from "@/core/crew-nights";
+import { currentNight, hasStarted, hostName, listIn } from "@/core/crew-nights";
 import { getDb, type Db } from "@/db";
 import { NightClock } from "./night-clock";
 
@@ -37,14 +37,20 @@ export interface CrewNightSummary {
    * false. Left out for a viewer who is not a member, who cannot answer.
    */
   viewerIn?: boolean;
+  /**
+   * Whether the viewer, who hosts the night, can ping the crew now: someone is
+   * in and the night has not started. Left out for everyone but the host.
+   */
+  canPing?: boolean;
 }
 
 /**
  * What the panel shows `viewer` at `now`, or undefined when the next night is
  * not posted.
  *
- * Only a member is given the handles and whether they are in themselves.
- * Nobody is given a Discord ID: the list comes out of the database with them,
+ * Only a member is given the handles and whether they are in themselves, and
+ * only the night's host is given whether a ping can go out. The host need not
+ * be a member. Nobody is given a Discord ID: the list comes out of the database with them,
  * and they stop here.
  */
 export function readCrewNight(
@@ -65,6 +71,9 @@ export function readCrewNight(
   if (viewer?.member) {
     summary.handles = members.map((member) => member.rsiHandle ?? "");
     summary.viewerIn = members.some((member) => member.id === viewer.userId);
+  }
+  if (viewer !== undefined && viewer.userId === night.hostUserId) {
+    summary.canPing = members.length > 0 && !hasStarted(night, now);
   }
   return summary;
 }
