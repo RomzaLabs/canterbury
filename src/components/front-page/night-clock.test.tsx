@@ -82,9 +82,9 @@ describe("the night clock", () => {
     });
 
     it("draws every digit unlit, under the same units", () => {
-      expect(groupLabels(html)).toHaveLength(3);
+      expect(groupLabels(html)).toHaveLength(4);
       expect(litSegments(html)).toBe(0);
-      expect(html).toMatch(/>DAYS<.*>HRS<.*>MIN</);
+      expect(html).toMatch(/>DAYS<.*>HRS<.*>MIN<.*>SEC</);
     });
   });
 
