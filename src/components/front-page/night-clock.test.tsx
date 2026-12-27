@@ -37,7 +37,7 @@ describe("the night clock", () => {
     it("counts down in days, hours, minutes and seconds", () => {
       expect(groupLabels(html)).toEqual(["06", "22", "31", "07"]);
       expect(html).toMatch(
-        /aria-label="06".*>DAYS<.*aria-label="22".*>HRS<.*aria-label="31".*>MIN</,
+        /aria-label="06".*>DAYS<.*aria-label="22".*>HRS<.*aria-label="31".*>MIN<.*aria-label="07".*>SEC</,
       );
     });
 
