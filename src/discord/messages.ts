@@ -2,13 +2,13 @@ import type { BotMessage, Button } from "@/core/crew-night-messages";
 import type { Bot } from "./config";
 
 /**
- * The one request the bot makes, written out by hand: Discord's "create
- * message". There is no connection to hold open, so it works on a machine
- * that sleeps when it is idle.
+ * The bot's requests to Discord, each written out by hand. There is no
+ * connection to hold open, so it works on a machine that sleeps when it is
+ * idle.
  *
- * The address is fixed but for the channel, so the token can only ever go to
+ * Every address starts with `API_URL`, so the token can only ever go to
  * discord.com. Discord's reference:
- * https://docs.discord.com/developers/resources/message#create-message
+ * https://docs.discord.com/developers/resources/message
  */
 
 const API_URL = "https://discord.com/api/v10";
@@ -103,4 +103,46 @@ export async function createMessage(
 function failed(reason: string): undefined {
   console.error(`discord post: ${reason}`);
   return undefined;
+}
+
+/**
+ * Deletes a message the bot posted to the org channel. True when the message
+ * is gone: Discord deleted it, or answered 404 because it was gone already.
+ * False when anything else goes wrong, or when Discord takes longer than 5
+ * seconds. The caller treats that as a message that is still there. Nothing
+ * is tried twice.
+ *
+ * A bot may delete its own message with no permission beyond seeing the
+ * channel.
+ */
+export async function deleteMessage(
+  bot: Bot,
+  messageId: string,
+  fetcher: typeof fetch = fetch,
+): Promise<boolean> {
+  // A timer of our own, not AbortSignal.timeout: a test's clock can move it.
+  const patience = new AbortController();
+  const timer = setTimeout(() => patience.abort(new Error("no answer in 5 seconds")), TIMEOUT_MS);
+
+  try {
+    const response = await fetcher(`${API_URL}/channels/${bot.channelId}/messages/${messageId}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bot ${bot.token}`, "User-Agent": USER_AGENT },
+      signal: patience.signal,
+    });
+    if (response.ok || response.status === 404) return true;
+
+    return stillThere(`Discord answered ${response.status}`);
+  } catch (error) {
+    // Unreachable or out of time.
+    return stillThere(error instanceof Error ? error.message : "an unknown error");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** One log line for whoever looks into a message that was not deleted. Never the token. */
+function stillThere(reason: string): false {
+  console.error(`discord delete: ${reason}`);
+  return false;
 }
