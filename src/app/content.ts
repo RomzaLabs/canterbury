@@ -27,7 +27,7 @@ export const CREW_NIGHT = {
   /** The Countdown's label before the night starts, and once it has. */
   startsIn: "Starts in",
   tPlus: "T plus",
-  units: ["DAYS", "HRS", "MIN"],
+  units: ["DAYS", "HRS", "MIN", "SEC"],
   /** Comes before the number of members who are in: "In // 4". */
   inLabel: "In",
   /** A member's one button: the first until they are in, the second after. */
