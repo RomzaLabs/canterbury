@@ -1,19 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { sealSession, SESSION_COOKIE } from "@/auth/session";
-import { announceNight, setRsvp } from "@/core/crew-nights";
+import { announceNight, setDiscordMessageId, setRsvp } from "@/core/crew-nights";
 import { findByDiscordId } from "@/core/users";
 import { getDb } from "@/db";
 import { runMigrations } from "@/db/migrate";
 import { crewNightRsvps, crewNights, users, type Membership } from "@/db/schema";
-import { announce } from "./actions";
+import { announce, cancel } from "./actions";
 
 /**
- * The announce action, run as Next runs it for a posted form. Next's own
- * parts are stood in for: the cookie jar, and `redirect` and `notFound`,
- * which end an action by throwing. The session seal, the admin list, the
- * database and the rules in `@/core` are the real ones.
+ * The announce page's actions, run as Next runs them for a posted form.
+ * Next's own parts are stood in for: the cookie jar, and `redirect` and
+ * `notFound`, which end an action by throwing. The session seal, the admin
+ * list, the database and the rules in `@/core` are the real ones.
  *
- * Discord is stood in for too: a fake `fetch` answers the bot's post.
+ * Discord is stood in for too: a fake `fetch` answers the bot's requests.
  */
 
 const { jar, Redirected, NotFound } = vi.hoisted(() => ({
@@ -60,21 +60,29 @@ const POSTED = "1453219876543210987";
 const HOUR = 60 * 60 * 1000;
 
 /**
- * Posts a form to the action. Answers where it redirected to, "not-found", or
- * what the action returned: why it refused.
+ * How an action ended: where it redirected to, "not-found", or what it
+ * returned, which is why it refused.
  */
-async function post(fields: Record<string, string>): Promise<string> {
-  const form = new FormData();
-  for (const [name, value] of Object.entries(fields)) form.set(name, value);
-
+async function ending(action: () => Promise<string>): Promise<string> {
   try {
-    return `refused: ${await announce(form)}`;
+    return `refused: ${await action()}`;
   } catch (error) {
     if (error instanceof Redirected) return `redirect: ${error.url}`;
     if (error instanceof NotFound) return "not-found";
     throw error;
   }
 }
+
+/** Posts a form to the announce action. */
+async function post(fields: Record<string, string>): Promise<string> {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
+
+  return ending(() => announce(form));
+}
+
+/** Presses "Cancel crew night". */
+const press = () => ending(() => cancel());
 
 async function logInAs(discordId: string) {
   jar.set(SESSION_COOKIE, await sealSession(discordId, SECRET));
@@ -411,6 +419,244 @@ describe("announce", () => {
 
     it("does not say whether the start could be read", async () => {
       expect(await post({ startsAt: "" })).toBe("not-found");
+    });
+  });
+});
+
+describe("cancel", () => {
+  /**
+   * Saturday's night, hosted by Kell, with Mara in. With a message ID it has
+   * a post in Discord.
+   */
+  function announced(messageId?: string) {
+    const result = announceNight(
+      getDb(),
+      { startsAt: new Date(SATURDAY), hostUserId: rowId(KELL) ?? 0 },
+      NOW,
+    );
+    if (!result.ok) throw new Error(`not announced: ${result.error}`);
+
+    const nightId = result.night.id;
+    if (messageId !== undefined) setDiscordMessageId(getDb(), nightId, messageId);
+    setRsvp(getDb(), { nightId, discordId: MARA, status: "IN", source: "SITE" }, NOW);
+  }
+
+  /** What Discord answers a delete with: nothing at all. */
+  const deleted = () => new Response(null, { status: 204 });
+
+  describe("pressed by an admin", () => {
+    it("removes the night and every answer to it, and goes back to the announce page", async () => {
+      announced();
+      await logInAs(KELL);
+
+      expect(await press()).toBe("redirect: /admin/crew-night");
+      expect(nights()).toEqual([]);
+      expect(answers()).toEqual([]);
+    });
+
+    it("removes a night that another admin hosts", async () => {
+      announced();
+      await logInAs(ROMMEL);
+
+      expect(await press()).toBe("redirect: /admin/crew-night");
+      expect(nights()).toEqual([]);
+    });
+
+    it("removes a night that has started", async () => {
+      await logInAs(ROMMEL);
+      announceNight(
+        getDb(),
+        { startsAt: new Date(NOW.getTime() - 3 * HOUR), hostUserId: rowId(KELL) ?? 0 },
+        new Date(NOW.getTime() - 24 * HOUR),
+      );
+
+      expect(await press()).toBe("redirect: /admin/crew-night");
+      expect(nights()).toEqual([]);
+    });
+
+    it("lets the next night be announced at once", async () => {
+      announced();
+      await logInAs(ROMMEL);
+      await press();
+
+      expect(await post({ startsAt: "2027-01-03T03:00:00.000Z" })).toBe("redirect: /");
+      expect(nights()).toHaveLength(1);
+      expect(nights()[0].startsAt).toEqual(new Date("2027-01-03T03:00:00.000Z"));
+      expect(answers()).toEqual([]);
+    });
+
+    it("goes back to the page, and removes nothing, when no night is current", async () => {
+      await logInAs(ROMMEL);
+      // Last week's night is over.
+      const lastWeek = new Date(NOW.getTime() - 7 * 24 * HOUR);
+      announceNight(
+        getDb(),
+        { startsAt: lastWeek, hostUserId: rowId(KELL) ?? 0 },
+        new Date(lastWeek.getTime() - 24 * HOUR),
+      );
+
+      expect(await press()).toBe("redirect: /admin/crew-night");
+      expect(nights()).toHaveLength(1);
+    });
+  });
+
+  describe("with the bot set up", () => {
+    /** Discord, as the bot's `fetch` sees it. It deletes the post unless a test says otherwise. */
+    let discord: Mock<typeof fetch>;
+
+    beforeEach(async () => {
+      await logInAs(ROMMEL);
+      vi.stubEnv("DISCORD_BOT_TOKEN", TOKEN);
+      vi.stubEnv("DISCORD_CHANNEL_ID", CHANNEL);
+      discord = vi.fn<typeof fetch>(async () => deleted());
+      vi.stubGlobal("fetch", discord);
+      // A failed delete logs one line. Kept out of the test output.
+      vi.spyOn(console, "error").mockImplementation(() => {});
+    });
+
+    it("has the bot delete the night's post, and post nothing", async () => {
+      announced(POSTED);
+
+      expect(await press()).toBe("redirect: /admin/crew-night");
+
+      expect(discord).toHaveBeenCalledTimes(1);
+      const [url, init] = discord.mock.calls[0];
+      expect(String(url)).toContain(`/channels/${CHANNEL}/messages/${POSTED}`);
+      expect(init?.method).toBe("DELETE");
+    });
+
+    it("removes the night and its answers once the post is deleted", async () => {
+      announced(POSTED);
+      await press();
+
+      expect(nights()).toEqual([]);
+      expect(answers()).toEqual([]);
+    });
+
+    it("removes nothing when Discord refuses the delete", async () => {
+      announced(POSTED);
+      discord.mockImplementation(async () => discordAnswer({ message: "Missing Access" }, 403));
+
+      expect(await press()).toBe("refused: discord");
+      expect(nights()).toHaveLength(1);
+      expect(nights()[0].discordMessageId).toBe(POSTED);
+      expect(answers()).toHaveLength(1);
+    });
+
+    it("removes nothing when Discord cannot be reached", async () => {
+      announced(POSTED);
+      discord.mockImplementation(async () => {
+        throw new TypeError("fetch failed");
+      });
+
+      expect(await press()).toBe("refused: discord");
+      expect(nights()).toHaveLength(1);
+      expect(answers()).toHaveLength(1);
+    });
+
+    it("removes the night on the next press, once Discord deletes the post", async () => {
+      announced(POSTED);
+      discord.mockImplementationOnce(async () => discordAnswer({ message: "refused" }, 503));
+      await press();
+
+      expect(await press()).toBe("redirect: /admin/crew-night");
+      expect(nights()).toEqual([]);
+    });
+
+    it("removes the night when its post is already gone from Discord", async () => {
+      announced(POSTED);
+      discord.mockImplementation(async () =>
+        discordAnswer({ message: "Unknown Message", code: 10008 }, 404),
+      );
+
+      expect(await press()).toBe("redirect: /admin/crew-night");
+      expect(nights()).toEqual([]);
+      expect(answers()).toEqual([]);
+    });
+
+    it("removes a night that has no post, and asks Discord for nothing", async () => {
+      announced();
+
+      expect(await press()).toBe("redirect: /admin/crew-night");
+      expect(nights()).toEqual([]);
+      expect(discord).not.toHaveBeenCalled();
+    });
+
+    it("counts a missing channel as a delete that failed", async () => {
+      announced(POSTED);
+      vi.stubEnv("DISCORD_CHANNEL_ID", undefined);
+
+      expect(await press()).toBe("refused: discord");
+      expect(nights()).toHaveLength(1);
+      expect(discord).not.toHaveBeenCalled();
+    });
+
+    it("asks Discord for nothing when no night is current", async () => {
+      expect(await press()).toBe("redirect: /admin/crew-night");
+      expect(discord).not.toHaveBeenCalled();
+    });
+
+    it("asks Discord for nothing for someone who is no admin", async () => {
+      announced(POSTED);
+      await logInAs(MARA);
+
+      expect(await press()).toBe("not-found");
+      expect(discord).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("with no bot token", () => {
+    let discord: Mock<typeof fetch>;
+
+    beforeEach(async () => {
+      await logInAs(ROMMEL);
+      discord = vi.fn<typeof fetch>(async () => deleted());
+      vi.stubGlobal("fetch", discord);
+      vi.spyOn(console, "error").mockImplementation(() => {});
+    });
+
+    it("removes a night that has a post and leaves the post, outside production", async () => {
+      announced(POSTED);
+
+      expect(await press()).toBe("redirect: /admin/crew-night");
+      expect(nights()).toEqual([]);
+      expect(answers()).toEqual([]);
+      expect(discord).not.toHaveBeenCalled();
+    });
+
+    it("removes nothing in production, where the post must go too", async () => {
+      announced(POSTED);
+      vi.stubEnv("NODE_ENV", "production");
+
+      expect(await press()).toBe("refused: discord");
+      expect(nights()).toHaveLength(1);
+      expect(answers()).toHaveLength(1);
+      expect(discord).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("pressed by anyone else", () => {
+    beforeEach(() => announced());
+
+    it("answers not-found without a session", async () => {
+      expect(await press()).toBe("not-found");
+      expect(nights()).toHaveLength(1);
+      expect(answers()).toHaveLength(1);
+    });
+
+    it("answers not-found to a member who is no admin", async () => {
+      await logInAs(MARA);
+
+      expect(await press()).toBe("not-found");
+      expect(nights()).toHaveLength(1);
+      expect(answers()).toHaveLength(1);
+    });
+
+    it("answers not-found to a cookie nobody sealed", async () => {
+      jar.set(SESSION_COOKIE, "not-a-seal");
+
+      expect(await press()).toBe("not-found");
+      expect(nights()).toHaveLength(1);
     });
   });
 });
