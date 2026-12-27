@@ -37,4 +37,7 @@ primary_region = "iad"
 
 [[vm]]
   size = "shared-cpu-1x"
-  memory = "256mb"
+  # A suspended machine keeps one Node process from deploy to deploy. At 256mb
+  # that process filled the memory, and the machine stopped answering until a
+  # cold start.
+  memory = "512mb"
