@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { CrewNight, CrewNightFallback } from "@/components/front-page/crew-night";
+import { HowWeRun } from "@/components/front-page/how-we-run";
 import { IntroCard } from "@/components/front-page/intro-card";
 import { OrgFrame } from "@/components/front-page/org-frame";
 
@@ -21,6 +22,7 @@ export default function Home() {
         </Suspense>
         <IntroCard />
         <OrgFrame />
+        <HowWeRun />
       </div>
     </main>
   );

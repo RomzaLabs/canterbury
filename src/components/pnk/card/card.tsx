@@ -2,8 +2,7 @@ import type { ReactNode } from "react";
 
 /**
  * Card: the white-edged title card for prose. A top line, a title, a mono sub
- * line and body text. It is the only place the serif appears, so use it once
- * per screen, for the blurb or the charter.
+ * line and body text.
  *
  * The border, padding and fill are EVA-UI's Episode Card. The type inside is
  * Pur N' Kleen's.
