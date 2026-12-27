@@ -28,6 +28,20 @@ export const ANNOUNCE = {
   noScript: "This form needs JavaScript to read your time zone.",
 } as const;
 
+/** The cancel control, which the frame holds while a night is current. */
+export const CANCEL = {
+  /** Why there is no announce form. */
+  current:
+    "A crew night is already announced. The next one can be announced when it is over or cancelled.",
+  submit: "Cancel crew night",
+  note: "Cancelling removes the night, every answer to it and the post in Discord. It can’t be undone.",
+  /** Above the row: the bot could not delete its post, so the night was kept. */
+  failed: {
+    label: "Discord not reached",
+    text: "Nothing was cancelled. Press Cancel crew night again in a minute.",
+  },
+} as const;
+
 /**
  * Why a night was not announced. Each has a label, the word or two that names
  * the state, and a sentence that says what to do next.
