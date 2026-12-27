@@ -17,7 +17,7 @@ const NOW = new Date("2026-12-20T18:00:00Z");
 
 const NO_SCRIPT = "This form needs JavaScript to read your time zone.";
 const NOTE =
-  "A night can’t be edited or cancelled once it is announced. To skip a week, announce nothing.";
+  "A night can’t be edited once it is announced. To change it, cancel it and announce it again.";
 const CURRENT = "A crew night is already announced. The next one can be announced when it is over.";
 
 describe("the announce screen", () => {
@@ -43,7 +43,7 @@ describe("the announce screen", () => {
     expect(html).toMatch(/<section [^>]*aria-labelledby=.*<h2 [^>]*>Announce<\/h2>/);
   });
 
-  it("says under the form that a night cannot be changed afterwards", () => {
+  it("says under the form that a night is changed by cancelling and announcing again", () => {
     expect(html).toContain(`>${NOTE}</p>`);
   });
 
