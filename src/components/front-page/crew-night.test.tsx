@@ -9,7 +9,14 @@ import { CrewNightFallback, CrewNightView, readCrewNight } from "./crew-night";
 
 vi.mock("@/app/actions", async () => {
   const { namedAction } = await import("@/components/admin/test-actions");
-  return { imIn: namedAction("imIn"), cantMakeIt: namedAction("cantMakeIt") };
+  const pingCrew = namedAction("pingCrew");
+  return {
+    imIn: namedAction("imIn"),
+    cantMakeIt: namedAction("cantMakeIt"),
+    // `useActionState` binds the last result to its action. A compiled action
+    // keeps its marker through that, so the stand-in has to as well.
+    pingCrew: Object.assign(pingCrew, { bind: () => pingCrew }),
+  };
 });
 
 /** The night in the design, as the panel is given it. */
@@ -199,6 +206,96 @@ describe("the crew night panel", () => {
     it("shows their handle in the list", () => {
       expect(listed(html)).toContain("Rommel");
     });
+  });
+
+  describe("with a night posted, for its host, who is in", () => {
+    /** The design's host frame: Rommel hosts, and is the fifth who is in. */
+    const html = renderToStaticMarkup(
+      <CrewNightView
+        night={{
+          ...NIGHT,
+          inCount: 5,
+          handles: [...HANDLES, "Rommel"],
+          viewerIn: true,
+          canPing: true,
+        }}
+      />,
+    );
+
+    it("offers Ping the crew after their RSVP button", () => {
+      expect(forms(html).map((form) => form.label)).toEqual(["Can’t make it", "Ping the crew"]);
+    });
+
+    it("makes both secondary buttons, so the page has no primary one", () => {
+      expect(forms(html)[0].tag).toContain('data-variant="secondary"');
+      expect(forms(html)[1].tag).toContain('data-variant="secondary"');
+      expect(html).not.toContain('data-variant="primary"');
+    });
+
+    it("posts the ping to its own action, with nothing from the page", () => {
+      expect(forms(html)[1].action).toBe("pingCrew");
+      expect(forms(html)[1].fields).toEqual({});
+      expect(forms(html)[1].tag).toContain('type="submit"');
+    });
+
+    it("lets the ping be pressed", () => {
+      expect(forms(html)[1].tag).not.toContain("disabled");
+    });
+
+    it("keeps the two buttons in one wrapper, after the list", () => {
+      expect(html).toMatch(
+        /<\/ul><\/div><div [^>]*><form [^>]*action="cantMakeIt".*?<\/form><form [^>]*action="pingCrew".*?<\/form><\/div>/,
+      );
+    });
+
+    it("says nothing about a ping before one is sent", () => {
+      expect(html).not.toContain("Pinged");
+      expect(html).not.toContain("Discord not reached");
+    });
+  });
+
+  it("offers a host who is not in I’m in, then Ping the crew", () => {
+    const html = renderToStaticMarkup(
+      <CrewNightView night={{ ...NIGHT, handles: HANDLES, viewerIn: false, canPing: true }} />,
+    );
+
+    expect(forms(html).map((form) => form.label)).toEqual(["I’m in", "Ping the crew"]);
+    expect(forms(html)[0].tag).toContain('data-variant="primary"');
+    expect(forms(html)[1].tag).toContain('data-variant="secondary"');
+  });
+
+  describe("with a night posted, for a host who is not a member", () => {
+    const html = renderToStaticMarkup(<CrewNightView night={{ ...NIGHT, canPing: true }} />);
+
+    it("offers Ping the crew alone, with no RSVP button", () => {
+      expect(forms(html).map((form) => form.label)).toEqual(["Ping the crew"]);
+      expect(forms(html)[0].action).toBe("pingCrew");
+    });
+
+    it("still has no list of who is in", () => {
+      expect(html).toContain(">In // 4<");
+      expect(html).not.toContain("<ul");
+    });
+  });
+
+  it("disables the host's Ping the crew when no ping can go out", () => {
+    const html = renderToStaticMarkup(
+      <CrewNightView
+        night={{ ...NIGHT, inCount: 0, handles: [], viewerIn: false, canPing: false }}
+      />,
+    );
+
+    expect(forms(html).map((form) => form.label)).toEqual(["I’m in", "Ping the crew"]);
+    expect(forms(html)[1].tag).toContain(' disabled=""');
+    expect(forms(html)[0].tag).not.toContain("disabled");
+  });
+
+  it.each([
+    ["a member who is not in", { ...NIGHT, handles: HANDLES, viewerIn: false }],
+    ["a member who is in", { ...NIGHT, handles: HANDLES, viewerIn: true }],
+    ["anyone who is not a member", NIGHT],
+  ])("does not offer Ping the crew to %s", (_who, night) => {
+    expect(renderToStaticMarkup(<CrewNightView night={night} />)).not.toContain("Ping the crew");
   });
 
   it("offers a member I’m in when nobody is in yet", () => {
