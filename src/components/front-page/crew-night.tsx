@@ -8,12 +8,13 @@ import { Button, Frame } from "@/components/pnk";
 import { currentNight, hasStarted, hostName, listIn } from "@/core/crew-nights";
 import { getDb, type Db } from "@/db";
 import { NightClock } from "./night-clock";
+import { PingCrew } from "./ping-crew";
 
 /**
  * The crew night panel: one Frame across the top of the front page. It says
- * when the next night is, or that none is posted. It has one button at most:
- * a member's answer to the night, or the admin's way to the announce form
- * while no night is posted.
+ * when the next night is, or that none is posted. Its buttons: a member's
+ * answer to the night, the host's "Ping the crew", and the admin's way to the
+ * announce form while no night is posted.
  */
 
 /** What the panel shows of a night. */
@@ -92,6 +93,10 @@ const LINE = "min-h-[1.4em] font-mono text-[13px] leading-[1.4] text-(--eu-ink)"
  * "Can’t make it" after. It is a form that posts a Server Action, so it works
  * without JavaScript. From lg up it sits to the right of the list. Below that
  * it takes the full width under the list.
+ *
+ * The night's host gets "Ping the crew" after it, or alone when they are not
+ * a member. `PingCrew` draws the two side by side from lg up, and one under
+ * the other below that.
  */
 export function CrewNightView({
   night,
@@ -117,6 +122,24 @@ export function CrewNightView({
     );
   }
 
+  const rsvp =
+    night.viewerIn !== undefined ? (
+      // Beside the host's ping, the wrapper they share takes the full width instead.
+      <form
+        action={night.viewerIn ? cantMakeIt : imIn}
+        className={night.canPing === undefined ? "max-lg:basis-full" : undefined}
+      >
+        <input type="hidden" name="nightId" value={night.id} />
+        <Button
+          type="submit"
+          variant={night.viewerIn ? "secondary" : "primary"}
+          className="max-lg:w-full"
+        >
+          {night.viewerIn ? CREW_NIGHT.cantMakeIt : CREW_NIGHT.imIn}
+        </Button>
+      </form>
+    ) : null;
+
   return (
     <Frame title={CREW_NIGHT.title} className={PANEL}>
       <div className="flex flex-col gap-3.5">
@@ -135,18 +158,7 @@ export function CrewNightView({
               </ul>
             ) : null}
           </div>
-          {night.viewerIn !== undefined ? (
-            <form action={night.viewerIn ? cantMakeIt : imIn} className="max-lg:basis-full">
-              <input type="hidden" name="nightId" value={night.id} />
-              <Button
-                type="submit"
-                variant={night.viewerIn ? "secondary" : "primary"}
-                className="max-lg:w-full"
-              >
-                {night.viewerIn ? CREW_NIGHT.cantMakeIt : CREW_NIGHT.imIn}
-              </Button>
-            </form>
-          ) : null}
+          {night.canPing === undefined ? rsvp : <PingCrew canPing={night.canPing}>{rsvp}</PingCrew>}
         </div>
       </div>
     </Frame>
