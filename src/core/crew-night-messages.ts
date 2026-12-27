@@ -89,6 +89,21 @@ export function announcement(night: {
 }
 
 /**
+ * The host's call to a night: how far off its start is, then a mention of
+ * each of these Discord IDs, in the order given. Nobody else can be pinged.
+ * It has no buttons.
+ */
+export function ping(night: { startsAt: Date; discordIds: string[] }): BotMessage {
+  const crew = night.discordIds.map((id) => `<@${id}>`).join(" ");
+
+  return {
+    content: `Crew night starts <t:${unixSeconds(night.startsAt)}:R>. ${crew}`,
+    mentions: night.discordIds,
+    buttons: [],
+  };
+}
+
+/**
  * What the bot says back to someone who pressed an RSVP button, given what
  * `setRsvp` made of the press. Only the presser sees it.
  *

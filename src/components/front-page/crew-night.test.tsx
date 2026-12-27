@@ -9,7 +9,14 @@ import { CrewNightFallback, CrewNightView, readCrewNight } from "./crew-night";
 
 vi.mock("@/app/actions", async () => {
   const { namedAction } = await import("@/components/admin/test-actions");
-  return { imIn: namedAction("imIn"), cantMakeIt: namedAction("cantMakeIt") };
+  const pingCrew = namedAction("pingCrew");
+  return {
+    imIn: namedAction("imIn"),
+    cantMakeIt: namedAction("cantMakeIt"),
+    // `useActionState` binds the last result to its action. A compiled action
+    // keeps its marker through that, so the stand-in has to as well.
+    pingCrew: Object.assign(pingCrew, { bind: () => pingCrew }),
+  };
 });
 
 /** The night in the design, as the panel is given it. */
@@ -201,6 +208,96 @@ describe("the crew night panel", () => {
     });
   });
 
+  describe("with a night posted, for its host, who is in", () => {
+    /** The design's host frame: Rommel hosts, and is the fifth who is in. */
+    const html = renderToStaticMarkup(
+      <CrewNightView
+        night={{
+          ...NIGHT,
+          inCount: 5,
+          handles: [...HANDLES, "Rommel"],
+          viewerIn: true,
+          canPing: true,
+        }}
+      />,
+    );
+
+    it("offers Ping the crew after their RSVP button", () => {
+      expect(forms(html).map((form) => form.label)).toEqual(["Can’t make it", "Ping the crew"]);
+    });
+
+    it("makes both secondary buttons, so the page has no primary one", () => {
+      expect(forms(html)[0].tag).toContain('data-variant="secondary"');
+      expect(forms(html)[1].tag).toContain('data-variant="secondary"');
+      expect(html).not.toContain('data-variant="primary"');
+    });
+
+    it("posts the ping to its own action, with nothing from the page", () => {
+      expect(forms(html)[1].action).toBe("pingCrew");
+      expect(forms(html)[1].fields).toEqual({});
+      expect(forms(html)[1].tag).toContain('type="submit"');
+    });
+
+    it("lets the ping be pressed", () => {
+      expect(forms(html)[1].tag).not.toContain("disabled");
+    });
+
+    it("keeps the two buttons in one wrapper, after the list", () => {
+      expect(html).toMatch(
+        /<\/ul><\/div><div [^>]*><form [^>]*action="cantMakeIt".*?<\/form><form [^>]*action="pingCrew".*?<\/form><\/div>/,
+      );
+    });
+
+    it("says nothing about a ping before one is sent", () => {
+      expect(html).not.toContain("Pinged");
+      expect(html).not.toContain("Discord not reached");
+    });
+  });
+
+  it("offers a host who is not in I’m in, then Ping the crew", () => {
+    const html = renderToStaticMarkup(
+      <CrewNightView night={{ ...NIGHT, handles: HANDLES, viewerIn: false, canPing: true }} />,
+    );
+
+    expect(forms(html).map((form) => form.label)).toEqual(["I’m in", "Ping the crew"]);
+    expect(forms(html)[0].tag).toContain('data-variant="primary"');
+    expect(forms(html)[1].tag).toContain('data-variant="secondary"');
+  });
+
+  describe("with a night posted, for a host who is not a member", () => {
+    const html = renderToStaticMarkup(<CrewNightView night={{ ...NIGHT, canPing: true }} />);
+
+    it("offers Ping the crew alone, with no RSVP button", () => {
+      expect(forms(html).map((form) => form.label)).toEqual(["Ping the crew"]);
+      expect(forms(html)[0].action).toBe("pingCrew");
+    });
+
+    it("still has no list of who is in", () => {
+      expect(html).toContain(">In // 4<");
+      expect(html).not.toContain("<ul");
+    });
+  });
+
+  it("disables the host's Ping the crew when no ping can go out", () => {
+    const html = renderToStaticMarkup(
+      <CrewNightView
+        night={{ ...NIGHT, inCount: 0, handles: [], viewerIn: false, canPing: false }}
+      />,
+    );
+
+    expect(forms(html).map((form) => form.label)).toEqual(["I’m in", "Ping the crew"]);
+    expect(forms(html)[1].tag).toContain(' disabled=""');
+    expect(forms(html)[0].tag).not.toContain("disabled");
+  });
+
+  it.each([
+    ["a member who is not in", { ...NIGHT, handles: HANDLES, viewerIn: false }],
+    ["a member who is in", { ...NIGHT, handles: HANDLES, viewerIn: true }],
+    ["anyone who is not a member", NIGHT],
+  ])("does not offer Ping the crew to %s", (_who, night) => {
+    expect(renderToStaticMarkup(<CrewNightView night={night} />)).not.toContain("Ping the crew");
+  });
+
   it("offers a member I’m in when nobody is in yet", () => {
     const html = renderToStaticMarkup(
       <CrewNightView night={{ ...NIGHT, inCount: 0, handles: [], viewerIn: false }} />,
@@ -272,7 +369,8 @@ describe("readCrewNight", () => {
     return db;
   }
 
-  /** In `seeded()`: Mara is in, Owen cannot make it and Rommel, the host, has not answered. */
+  /** In `seeded()`: Kell and Mara are in, Owen cannot make it and Rommel, the host, has not answered. */
+  const KELL = "500000000000000001";
   const MARA = "500000000000000002";
   const OWEN = "500000000000000003";
   const ROMMEL = "400000000000000001";
@@ -360,6 +458,74 @@ describe("readCrewNight", () => {
     const night = readCrewNight(seeded(), now, MEMBER);
 
     expect(JSON.stringify(night)).not.toMatch(/\d{17,20}/);
+  });
+
+  describe("for the night's host", () => {
+    const MINUTE = 60 * 1000;
+
+    /** The viewer the host's session gives. In `seeded()` Rommel hosts and is a member. */
+    const host = (db: Db) => memberWith(db, ROMMEL);
+
+    /** Has everyone who is in say they cannot make it. */
+    function emptyTheList(db: Db) {
+      for (const discordId of ["500000000000000007", "500000000000000004", KELL, MARA]) {
+        setRsvp(db, { nightId: nightId(db) ?? 0, discordId, status: "OUT", source: "SITE" }, now);
+      }
+    }
+
+    it("says a ping can go out while people are in and the night has not started", () => {
+      const db = seeded();
+      expect(readCrewNight(db, now, host(db))?.canPing).toBe(true);
+    });
+
+    it("says so to a host who is not a member, and gives them no handles", () => {
+      const db = seeded();
+      const night = readCrewNight(db, now, { ...host(db), member: false, admin: true });
+
+      expect(night?.canPing).toBe(true);
+      expect(night).not.toHaveProperty("handles");
+      expect(night).not.toHaveProperty("viewerIn");
+    });
+
+    it("says no ping can go out when nobody is in", () => {
+      const db = seeded();
+      emptyTheList(db);
+
+      expect(readCrewNight(db, now, host(db))?.canPing).toBe(false);
+    });
+
+    it("still says one can a minute before the start", () => {
+      const db = seeded();
+      const before = new Date(start.getTime() - MINUTE);
+
+      expect(readCrewNight(db, before, host(db))?.canPing).toBe(true);
+    });
+
+    it.each([
+      ["at the very instant it starts", 0],
+      ["a minute after its start", MINUTE],
+      ["while it is underway", 3 * HOUR],
+    ])("says no ping can go out for a night that has started, %s", (_when, sinceStart) => {
+      const db = seeded();
+      const then = new Date(start.getTime() + sinceStart);
+
+      expect(readCrewNight(db, then, host(db))?.canPing).toBe(false);
+    });
+
+    it("still holds no Discord ID", () => {
+      const db = seeded();
+      expect(JSON.stringify(readCrewNight(db, now, host(db)))).not.toMatch(/\d{17,20}/);
+    });
+  });
+
+  it.each([
+    ["a logged-out visitor", () => undefined],
+    ["a logged-in account that is not a member", () => GUEST],
+    ["an admin who does not host the night", () => UNLINKED_ADMIN],
+    ["a member who does not host the night", (db: Db) => memberWith(db, MARA)],
+  ])("says nothing about a ping to %s", (_who, viewer) => {
+    const db = seeded();
+    expect(readCrewNight(db, now, viewer(db))).not.toHaveProperty("canPing");
   });
 
   it("still shows the night while it is underway", () => {
