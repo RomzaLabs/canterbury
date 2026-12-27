@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { announcement, rsvpPress, rsvpReply } from "./crew-night-messages";
+import { announcement, ping, rsvpPress, rsvpReply } from "./crew-night-messages";
 
 /** Saturday 26 December 2026, 19:00 in Los Angeles: 1798340400 in Unix seconds. */
 const START = new Date("2026-12-27T03:00:00Z");
@@ -70,6 +70,42 @@ describe("announcement", () => {
       label: "Open purnkleen.com",
       url: "http://localhost:3000",
     });
+  });
+});
+
+describe("ping", () => {
+  const KELL = "500000000000000001";
+  const MARA = "500000000000000002";
+  const JUN = "500000000000000004";
+  const message = ping({ startsAt: START, discordIds: [KELL, MARA, JUN] });
+
+  it("is the spec's one line: how far off the start is, then everyone who is in", () => {
+    expect(message.content).toBe(
+      "Crew night starts <t:1798340400:R>. <@500000000000000001> <@500000000000000002> <@500000000000000004>",
+    );
+  });
+
+  it("lets exactly the people it names be mentioned", () => {
+    expect(message.mentions).toEqual([KELL, MARA, JUN]);
+  });
+
+  it("names them in the order it is given", () => {
+    const reversed = ping({ startsAt: START, discordIds: [JUN, KELL] });
+
+    expect(reversed.content).toBe(
+      "Crew night starts <t:1798340400:R>. <@500000000000000004> <@500000000000000001>",
+    );
+    expect(reversed.mentions).toEqual([JUN, KELL]);
+  });
+
+  it("names the start of the night it is given", () => {
+    const later = ping({ startsAt: new Date("2027-01-03T03:00:00Z"), discordIds: [KELL] });
+
+    expect(later.content).toBe("Crew night starts <t:1798945200:R>. <@500000000000000001>");
+  });
+
+  it("has no buttons", () => {
+    expect(message.buttons).toEqual([]);
   });
 });
 
