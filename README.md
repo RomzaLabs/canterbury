@@ -155,7 +155,7 @@ The bot posts a crew night to the org channel, #lobby, when an admin announces i
    DISCORD_CHANNEL_ID=<channel ID>
    ```
 
-With both set, announcing a night locally posts to the real channel. With the token left empty, the night is saved and nothing is posted, which is all that everyday work on the site needs.
+With both set, announcing a night locally posts to the real channel, and so does "Ping the crew". With the token left empty, the night is saved and nothing is posted, which is all that everyday work on the site needs. A ping then posts nothing either, and the panel says "Pinged".
 
 Do not press the buttons on a post made from a local machine. Discord sends every press to production, which reads the night's ID against its own nights.
 
@@ -231,6 +231,16 @@ Check the [RSI roster](https://robertsspaceindustries.com/en/orgs/PNK/members) b
 - Only a member can answer. Anyone else who presses is sent to the first admin in `ADMIN_DISCORD_IDS`, and nothing is recorded. A press on the post of a night that is over records nothing either.
 - Announcing is all or nothing. If Discord refuses the post, or has not answered within 5 seconds, the night is not kept and the form says "Discord not reached". Press Announce again. `fly logs` has one line that starts `discord post:` and says why.
 - There is one night at a time. While one is current, which lasts until 4 hours after its start, the page has no form.
+
+### Pinging the crew
+
+The night's host has one more button on the front page's panel, "Ping the crew". Pressing it has the bot post to #lobby how far off the start is, then a mention of every member who is in.
+
+- Only the host sees the button, and only the host's press is taken. The host need not be a member.
+- The post mentions exactly the members who are in. Someone who was unlinked after answering is not mentioned.
+- The button is disabled when nobody is in, and from the night's start on.
+- After a ping the button stays disabled until the page is reloaded, so a double click pings once. There is no limit per night: to ping again, reload the page.
+- If Discord refuses the post, or has not answered within 5 seconds, the panel says "Discord not reached" and nobody was pinged. Press the button again. `fly logs` has one line that starts `discord post:` and says why.
 
 ### Trying it locally
 
