@@ -36,6 +36,14 @@ export function currentNight(db: Db, now: Date): CrewNight | undefined {
 }
 
 /**
+ * Whether a night has started by `now`. One that starts at this very instant
+ * has. A night stays current for 4 hours after this.
+ */
+export function hasStarted(night: Pick<CrewNight, "startsAt">, now: Date): boolean {
+  return night.startsAt.getTime() <= now.getTime();
+}
+
+/**
  * The night with the latest start, however long ago it was, or undefined when
  * none has ever been announced. The announce form prefills from it.
  */
