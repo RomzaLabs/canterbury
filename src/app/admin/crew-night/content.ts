@@ -21,7 +21,7 @@ export const ANNOUNCE = {
   /** `zone` is the browser's short name for its time zone, such as "PST". */
   timeHint: (zone: string) => `Your time, ${zone}.`,
   submit: "Announce",
-  note: "A night can’t be edited or cancelled once it is announced. To skip a week, announce nothing.",
+  note: "A night can’t be edited once it is announced. To change it, cancel it and announce it again.",
   /** In place of the form while a night is current. */
   current: "A crew night is already announced. The next one can be announced when it is over.",
   /** In place of the form with JavaScript off. */
