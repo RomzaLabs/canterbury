@@ -97,9 +97,7 @@ export function setDiscordMessageId(db: Db, nightId: number, messageId: string):
 }
 
 /**
- * Takes a night out, with every answer to it. Its one use is a night that is
- * seconds old and that Discord never heard about: announcing saves the night
- * before the bot posts it, and takes it out again when the post fails.
+ * Takes a night out, with every answer to it.
  *
  * The answers go first, because each one points at its night. Both go
  * together or not at all.
