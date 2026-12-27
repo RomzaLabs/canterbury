@@ -47,7 +47,7 @@ export const CREW_NIGHT = {
 
 export const CARD = {
   title: "We do the work that keeps everyone else flying.",
-  body: "Resources, trading, supply runs: the unglamorous jobs. No PvP, no mandatory ops, no drama. New or veteran, fly with the crew or run a load solo at 2am; both count. What we build belongs to the members: one member, one vote. We stay small on purpose, so you join by invitation from someone already in.",
+  body: "Resources, trading, supply runs: the unglamorous jobs. What we build belongs to the members. You join by invitation from someone already in.",
 } as const;
 
 export const HOW_WE_RUN = {
