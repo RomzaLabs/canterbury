@@ -19,7 +19,7 @@ import {
  */
 
 /** A digit with nothing lit, for each place, until the browser knows the time. */
-const BLANK = ["  ", "  ", "  "];
+const BLANK = ["  ", "  ", "  ", "  "];
 
 /*
  * EVA-UI's stylesheet is not in a cascade layer, so each `!` below marks a
