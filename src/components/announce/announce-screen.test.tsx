@@ -6,8 +6,14 @@ import type { Db } from "@/db";
 import { createTestDb } from "@/db/test-db";
 import { AnnounceScreenView, readAnnounce } from "./announce-screen";
 
-// The form imports the action, which reads cookies and the database.
-vi.mock("@/app/admin/crew-night/actions", () => ({ announce: async () => "past" }));
+// The forms import their actions, which read cookies and the database.
+vi.mock("@/app/admin/crew-night/actions", async () => {
+  const { namedAction } = await import("@/components/admin/test-actions");
+  const cancel = namedAction("cancel");
+  // `useActionState` binds the last result to its action. A compiled action
+  // keeps its marker through that, so the stand-in has to as well.
+  return { announce: async () => "past", cancel: Object.assign(cancel, { bind: () => cancel }) };
+});
 
 const HOUR = 60 * 60 * 1000;
 const ROMMEL = "100000000000000001";
@@ -18,7 +24,10 @@ const NOW = new Date("2026-12-20T18:00:00Z");
 const NO_SCRIPT = "This form needs JavaScript to read your time zone.";
 const NOTE =
   "A night can’t be edited once it is announced. To change it, cancel it and announce it again.";
-const CURRENT = "A crew night is already announced. The next one can be announced when it is over.";
+const CURRENT =
+  "A crew night is already announced. The next one can be announced when it is over or cancelled.";
+const CANCEL_NOTE =
+  "Cancelling removes the night, every answer to it and the post in Discord. It can’t be undone.";
 
 describe("the announce screen", () => {
   const html = renderToStaticMarkup(<AnnounceScreenView current={false} />);
@@ -58,6 +67,11 @@ describe("the announce screen", () => {
   it("does not say a night is already announced", () => {
     expect(html).not.toContain(CURRENT);
   });
+
+  it("has nothing to cancel", () => {
+    expect(html).not.toContain("Cancel crew night");
+    expect(html).not.toContain(CANCEL_NOTE);
+  });
 });
 
 describe("the announce screen while a night is current", () => {
@@ -70,12 +84,20 @@ describe("the announce screen while a night is current", () => {
     expect(html).toMatch(/<h2 [^>]*>Announce<\/h2>/);
   });
 
-  it("says the next night can be announced when this one is over", () => {
+  it("says the next night can be announced when this one is over or cancelled", () => {
     expect(html).toContain(`>${CURRENT}</p>`);
   });
 
-  it("holds no form, and nothing that belongs to one", () => {
-    expect(html).not.toContain("<form");
+  it("holds the cancel control in its frame, posting to the cancel action", () => {
+    expect(html).toMatch(
+      /<section [^>]*>.*<form [^>]*action="cancel"[^>]*><button [^>]*data-variant="emergency"[^>]*>Cancel crew night<\/button><\/form>.*<\/section>/,
+    );
+    expect(html).toContain(`>${CANCEL_NOTE}</p>`);
+  });
+
+  it("holds no announce form, and nothing that belongs to one", () => {
+    expect(html.match(/<form /g)).toHaveLength(1);
+    expect(html).not.toContain("<input");
     expect(html).not.toContain("<noscript");
     expect(html).not.toContain(NOTE);
   });
