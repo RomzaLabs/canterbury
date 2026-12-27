@@ -145,6 +145,32 @@ describe("createMessage", () => {
     ]);
   });
 
+  describe("given a message with no buttons", () => {
+    const PING = {
+      content: `Crew night starts <t:1798340400:R>. <@${HOST}>`,
+      mentions: [HOST],
+      buttons: [],
+    };
+
+    it("sends no row of buttons", async () => {
+      const fetcher = fetchAnswering(json({ id: POSTED }));
+      await createMessage(BOT, PING, fetcher);
+
+      const body = JSON.parse(String(fetcher.mock.calls[0][1]?.body));
+      expect(body.components).toBeUndefined();
+    });
+
+    it("still sends the content, and lets it mention the listed people alone", async () => {
+      const fetcher = fetchAnswering(json({ id: POSTED }));
+
+      expect(await createMessage(BOT, PING, fetcher)).toBe(POSTED);
+
+      const body = JSON.parse(String(fetcher.mock.calls[0][1]?.body));
+      expect(body.content).toBe(PING.content);
+      expect(body.allowed_mentions).toEqual({ parse: [], users: [HOST] });
+    });
+  });
+
   it.each([
     ["the token is wrong", 401],
     ["the bot may not post in the channel", 403],
