@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clockReading, everyMinute, localWhen } from "./night-time";
+import { clockReading, everySecond, localWhen } from "./night-time";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -98,7 +98,7 @@ describe("clockReading", () => {
   });
 });
 
-describe("everyMinute", () => {
+describe("everySecond", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -110,51 +110,59 @@ describe("everyMinute", () => {
   function readingsFrom(ms: number) {
     vi.setSystemTime(new Date(start.getTime() - ms));
     const readings: string[] = [];
-    const stop = everyMinute(start, () => {
+    const stop = everySecond(start, () => {
       const { started, groups } = clockReading(start, new Date());
       readings.push(`${started ? "T+" : "T-"} ${groups.join(" ")}`);
     });
     return { readings, stop };
   }
 
-  it("waits for the reading to change, however far into a minute it starts", () => {
-    const { readings } = readingsFrom(2 * MINUTE + 30 * SECOND);
+  it("waits for the reading to change, however far into a second it starts", () => {
+    const { readings } = readingsFrom(2 * SECOND + 500);
 
-    vi.advanceTimersByTime(30 * SECOND);
+    vi.advanceTimersByTime(500);
     expect(readings).toEqual([]);
 
     vi.advanceTimersByTime(1);
-    expect(readings).toEqual(["T- 00 00 01 59"]);
+    expect(readings).toEqual(["T- 00 00 00 01"]);
   });
 
-  it("ticks once a minute after that, each time with a new reading", () => {
-    const { readings } = readingsFrom(2 * MINUTE + 30 * SECOND);
+  it("ticks once a second after that, each time with a new reading", () => {
+    const { readings } = readingsFrom(2 * SECOND + 500);
 
-    vi.advanceTimersByTime(4 * MINUTE);
+    vi.advanceTimersByTime(4 * SECOND);
 
     expect(readings).toEqual([
-      "T- 00 00 01 59",
-      "T- 00 00 00 59",
+      "T- 00 00 00 01",
+      "T- 00 00 00 00",
       "T+ 00 00 00 00",
-      "T+ 00 00 01 00",
+      "T+ 00 00 00 01",
     ]);
   });
 
-  it("ticks one millisecond in when it starts on the whole minute", () => {
-    const { readings } = readingsFrom(2 * MINUTE);
+  it("changes the minutes when the seconds pass zero", () => {
+    const { readings } = readingsFrom(MINUTE + SECOND + 500);
+
+    vi.advanceTimersByTime(2 * SECOND);
+
+    expect(readings).toEqual(["T- 00 00 01 00", "T- 00 00 00 59"]);
+  });
+
+  it("ticks one millisecond in when it starts on the whole second", () => {
+    const { readings } = readingsFrom(2 * SECOND);
 
     vi.advanceTimersByTime(1);
 
-    expect(readings).toEqual(["T- 00 00 01 59"]);
+    expect(readings).toEqual(["T- 00 00 00 01"]);
   });
 
   it("stops when it is told to", () => {
-    const { readings, stop } = readingsFrom(2 * MINUTE + 30 * SECOND);
-    vi.advanceTimersByTime(MINUTE);
+    const { readings, stop } = readingsFrom(2 * SECOND + 500);
+    vi.advanceTimersByTime(SECOND);
 
     stop();
-    vi.advanceTimersByTime(5 * MINUTE);
+    vi.advanceTimersByTime(5 * SECOND);
 
-    expect(readings).toEqual(["T- 00 00 01 59"]);
+    expect(readings).toEqual(["T- 00 00 00 01"]);
   });
 });
