@@ -38,6 +38,15 @@ function component(button: Button) {
 }
 
 /**
+ * The buttons as the one row that holds them. A message with no buttons has
+ * no row: undefined leaves `components` out of the request.
+ */
+function rows(buttons: Button[]) {
+  if (buttons.length === 0) return undefined;
+  return [{ type: ACTION_ROW, components: buttons.map(component) }];
+}
+
+/**
  * Posts a message to the org channel and answers with its ID. Undefined when
  * anything at all goes wrong, or when Discord takes longer than 5 seconds.
  * The caller treats that as a post that failed. Nothing is tried twice.
@@ -65,12 +74,7 @@ export async function createMessage(
       body: JSON.stringify({
         content: message.content,
         allowed_mentions: { parse: [], users: message.mentions },
-        components: [
-          {
-            type: ACTION_ROW,
-            components: message.buttons.map(component),
-          },
-        ],
+        components: rows(message.buttons),
       }),
       signal: patience.signal,
     });
