@@ -272,7 +272,8 @@ describe("readCrewNight", () => {
     return db;
   }
 
-  /** In `seeded()`: Mara is in, Owen cannot make it and Rommel, the host, has not answered. */
+  /** In `seeded()`: Kell and Mara are in, Owen cannot make it and Rommel, the host, has not answered. */
+  const KELL = "500000000000000001";
   const MARA = "500000000000000002";
   const OWEN = "500000000000000003";
   const ROMMEL = "400000000000000001";
@@ -360,6 +361,74 @@ describe("readCrewNight", () => {
     const night = readCrewNight(seeded(), now, MEMBER);
 
     expect(JSON.stringify(night)).not.toMatch(/\d{17,20}/);
+  });
+
+  describe("for the night's host", () => {
+    const MINUTE = 60 * 1000;
+
+    /** The viewer the host's session gives. In `seeded()` Rommel hosts and is a member. */
+    const host = (db: Db) => memberWith(db, ROMMEL);
+
+    /** Has everyone who is in say they cannot make it. */
+    function emptyTheList(db: Db) {
+      for (const discordId of ["500000000000000007", "500000000000000004", KELL, MARA]) {
+        setRsvp(db, { nightId: nightId(db) ?? 0, discordId, status: "OUT", source: "SITE" }, now);
+      }
+    }
+
+    it("says a ping can go out while people are in and the night has not started", () => {
+      const db = seeded();
+      expect(readCrewNight(db, now, host(db))?.canPing).toBe(true);
+    });
+
+    it("says so to a host who is not a member, and gives them no handles", () => {
+      const db = seeded();
+      const night = readCrewNight(db, now, { ...host(db), member: false, admin: true });
+
+      expect(night?.canPing).toBe(true);
+      expect(night).not.toHaveProperty("handles");
+      expect(night).not.toHaveProperty("viewerIn");
+    });
+
+    it("says no ping can go out when nobody is in", () => {
+      const db = seeded();
+      emptyTheList(db);
+
+      expect(readCrewNight(db, now, host(db))?.canPing).toBe(false);
+    });
+
+    it("still says one can a minute before the start", () => {
+      const db = seeded();
+      const before = new Date(start.getTime() - MINUTE);
+
+      expect(readCrewNight(db, before, host(db))?.canPing).toBe(true);
+    });
+
+    it.each([
+      ["at the very instant it starts", 0],
+      ["a minute after its start", MINUTE],
+      ["while it is underway", 3 * HOUR],
+    ])("says no ping can go out for a night that has started, %s", (_when, sinceStart) => {
+      const db = seeded();
+      const then = new Date(start.getTime() + sinceStart);
+
+      expect(readCrewNight(db, then, host(db))?.canPing).toBe(false);
+    });
+
+    it("still holds no Discord ID", () => {
+      const db = seeded();
+      expect(JSON.stringify(readCrewNight(db, now, host(db)))).not.toMatch(/\d{17,20}/);
+    });
+  });
+
+  it.each([
+    ["a logged-out visitor", () => undefined],
+    ["a logged-in account that is not a member", () => GUEST],
+    ["an admin who does not host the night", () => UNLINKED_ADMIN],
+    ["a member who does not host the night", (db: Db) => memberWith(db, MARA)],
+  ])("says nothing about a ping to %s", (_who, viewer) => {
+    const db = seeded();
+    expect(readCrewNight(db, now, viewer(db))).not.toHaveProperty("canPing");
   });
 
   it("still shows the night while it is underway", () => {
