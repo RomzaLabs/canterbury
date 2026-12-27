@@ -1,10 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { NightClock, NightClockView } from "./night-clock";
+import type { ClockReading } from "./night-time";
 
 const WHEN = { date: "SAT 26 DEC", time: "7:00 PM PST" };
-const AHEAD = { started: false, groups: ["06", "22", "31"] as [string, string, string] };
-const UNDERWAY = { started: true, groups: ["00", "01", "15"] as [string, string, string] };
+const AHEAD: ClockReading = { started: false, groups: ["06", "22", "31", "07"] };
+const UNDERWAY: ClockReading = { started: true, groups: ["00", "01", "15", "07"] };
 
 /** A Stat Tile with this label, this value and this caption. */
 const tile = (label: string, value: string, caption: string) =>
@@ -33,10 +34,10 @@ describe("the night clock", () => {
       expect(html).toMatch(tile("Host", "Rommel", ""));
     });
 
-    it("counts down in days, hours and minutes", () => {
-      expect(groupLabels(html)).toEqual(["06", "22", "31"]);
+    it("counts down in days, hours, minutes and seconds", () => {
+      expect(groupLabels(html)).toEqual(["06", "22", "31", "07"]);
       expect(html).toMatch(
-        /aria-label="06".*>DAYS<.*aria-label="22".*>HRS<.*aria-label="31".*>MIN</,
+        /aria-label="06".*>DAYS<.*aria-label="22".*>HRS<.*aria-label="31".*>MIN<.*aria-label="07".*>SEC</,
       );
     });
 
@@ -57,7 +58,7 @@ describe("the night clock", () => {
     );
 
     it("counts up, labelled T plus", () => {
-      expect(groupLabels(html)).toEqual(["00", "01", "15"]);
+      expect(groupLabels(html)).toEqual(["00", "01", "15", "07"]);
       expect(html).toContain(">T plus<");
       expect(html).not.toContain(">Starts in<");
     });
@@ -81,9 +82,9 @@ describe("the night clock", () => {
     });
 
     it("draws every digit unlit, under the same units", () => {
-      expect(groupLabels(html)).toHaveLength(3);
+      expect(groupLabels(html)).toHaveLength(4);
       expect(litSegments(html)).toBe(0);
-      expect(html).toMatch(/>DAYS<.*>HRS<.*>MIN</);
+      expect(html).toMatch(/>DAYS<.*>HRS<.*>MIN<.*>SEC</);
     });
   });
 

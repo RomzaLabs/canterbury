@@ -47,52 +47,53 @@ export interface ClockReading {
    * start on, when it counts up, as a launch clock does after T-0.
    */
   started: boolean;
-  /** Days, hours and minutes, two digits each. */
-  groups: [string, string, string];
+  /** Days, hours, minutes and seconds, two digits each. */
+  groups: [string, string, string, string];
 }
 
-const MINUTE_MS = 60 * 1000;
+const SECOND_MS = 1000;
 
 /**
  * The clock for a night that starts at `startsAt`, read at `now`: the time
  * left before the start, and the time since it afterwards. Both round down to
- * the whole minute, so the last minute before the start reads zero.
+ * the whole second, so the last second before the start reads zero.
  */
 export function clockReading(startsAt: Date, now: Date): ClockReading {
   const untilStart = startsAt.getTime() - now.getTime();
   const started = untilStart <= 0;
-  const minutes = Math.floor(Math.abs(untilStart) / MINUTE_MS);
+  const seconds = Math.floor(Math.abs(untilStart) / SECOND_MS);
 
   const two = (count: number) => String(count).padStart(2, "0");
   return {
     started,
     groups: [
-      two(Math.floor(minutes / (24 * 60))),
-      two(Math.floor(minutes / 60) % 24),
-      two(minutes % 60),
+      two(Math.floor(seconds / (24 * 60 * 60))),
+      two(Math.floor(seconds / (60 * 60)) % 24),
+      two(Math.floor(seconds / 60) % 60),
+      two(seconds % 60),
     ],
   };
 }
 
 /**
  * Calls `onTick` each time the reading for a night that starts at `startsAt`
- * changes, which is once a minute, and returns the way to stop. The minutes
+ * changes, which is once a second, and returns the way to stop. The seconds
  * are counted from the night's start, not from the wall clock, so a tick
  * lands when the digits are due to change.
  *
- * Before the start a reading holds through its whole minute and changes a
- * millisecond after it, so each wait runs one millisecond past the minute.
+ * Before the start a reading holds through its whole second and changes a
+ * millisecond after it, so each wait runs one millisecond past the second.
  * Every wait is worked out again from the clock, so a late timer, as in a
  * background tab, does not push the later ticks back.
  */
-export function everyMinute(startsAt: Date, onTick: () => void): () => void {
+export function everySecond(startsAt: Date, onTick: () => void): () => void {
   let timer: ReturnType<typeof setTimeout>;
 
   const wait = () => {
     const untilStart = startsAt.getTime() - Date.now();
-    // How long until the time to the start, or since it, is a whole number of minutes.
-    const toWholeMinute = ((untilStart % MINUTE_MS) + MINUTE_MS) % MINUTE_MS;
-    const delay = untilStart > 0 ? toWholeMinute + 1 : toWholeMinute || MINUTE_MS;
+    // How long until the time to the start, or since it, is a whole number of seconds.
+    const toWholeSecond = ((untilStart % SECOND_MS) + SECOND_MS) % SECOND_MS;
+    const delay = untilStart > 0 ? toWholeSecond + 1 : toWholeSecond || SECOND_MS;
 
     timer = setTimeout(() => {
       onTick();

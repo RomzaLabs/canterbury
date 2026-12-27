@@ -6,7 +6,7 @@ import { EvaStatTile } from "@/components/evangelion/sync/stat-tile";
 import { Countdown } from "@/components/pnk";
 import {
   clockReading,
-  everyMinute,
+  everySecond,
   localWhen,
   type ClockReading,
   type LocalWhen,
@@ -19,7 +19,7 @@ import {
  */
 
 /** A digit with nothing lit, for each place, until the browser knows the time. */
-const BLANK = ["  ", "  ", "  "];
+const BLANK = ["  ", "  ", "  ", "  "];
 
 /*
  * EVA-UI's stylesheet is not in a cascade layer, so each `!` below marks a
@@ -29,8 +29,8 @@ const BLANK = ["  ", "  ", "  "];
 /** An empty value keeps the height of a filled one, so the row does not move when it fills. */
 const TILE = "uppercase [&_b]:min-h-[1em]";
 
-/** The design draws the digits at 64px below lg, where the kit's are 72px. */
-const DIGITS = "max-lg:[&_svg]:h-16!";
+/** Below lg the design draws the digits at 42px, so that four groups fit a phone. The kit's are 72px. */
+const DIGITS = "max-lg:[&_svg]:h-[42px]!";
 
 export interface NightClockViewProps {
   /** The name the host goes by. */
@@ -70,7 +70,7 @@ const serverReading = () => undefined;
 
 /**
  * The clock for a night, as `useSyncExternalStore` takes it: a way to read it
- * and a way to hear it tick, once a minute. It wants the same object back
+ * and a way to hear it tick, once a second. It wants the same object back
  * until something has changed, so a reading is kept until the next one
  * differs from it.
  */
@@ -83,7 +83,7 @@ function clockFor(startsAt: Date) {
       if (!same) kept = next;
       return kept ?? next;
     },
-    subscribe: (onTick: () => void) => everyMinute(startsAt, onTick),
+    subscribe: (onTick: () => void) => everySecond(startsAt, onTick),
   };
 }
 
@@ -92,7 +92,7 @@ function clockFor(startsAt: Date) {
  *
  * The server knows neither the viewer's time zone nor, in a prerender, the
  * time. So the HTML has an empty When tile and unlit digits, and the browser
- * fills both in when the page hydrates and moves the digits once a minute.
+ * fills both in when the page hydrates and moves the digits once a second.
  * With JavaScript off they stay empty.
  * This is the front page's only client-side JavaScript.
  */

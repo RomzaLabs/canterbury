@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clockReading, everyMinute, localWhen } from "./night-time";
+import { clockReading, everySecond, localWhen } from "./night-time";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -52,43 +52,53 @@ describe("clockReading", () => {
   /** The reading when the night is `ms` away; `ms` after its start when negative. */
   const readingWith = (ms: number) => clockReading(start, new Date(start.getTime() - ms));
 
-  it("counts the days, hours and minutes left, as the design draws them", () => {
-    expect(readingWith(6 * DAY + 22 * HOUR + 31 * MINUTE)).toEqual({
+  it("counts the days, hours, minutes and seconds left, as the design draws them", () => {
+    expect(readingWith(6 * DAY + 22 * HOUR + 31 * MINUTE + 7 * SECOND)).toEqual({
       started: false,
-      groups: ["06", "22", "31"],
+      groups: ["06", "22", "31", "07"],
     });
   });
 
   it("gives every group two digits", () => {
-    expect(readingWith(1 * DAY + 2 * HOUR + 3 * MINUTE).groups).toEqual(["01", "02", "03"]);
+    expect(readingWith(1 * DAY + 2 * HOUR + 3 * MINUTE + 4 * SECOND).groups).toEqual([
+      "01",
+      "02",
+      "03",
+      "04",
+    ]);
   });
 
-  it("rounds down to the whole minute", () => {
-    expect(readingWith(2 * HOUR + 59 * SECOND).groups).toEqual(["00", "02", "00"]);
-    expect(readingWith(2 * HOUR - SECOND).groups).toEqual(["00", "01", "59"]);
+  it("rounds down to the whole second", () => {
+    expect(readingWith(2 * HOUR + 999).groups).toEqual(["00", "02", "00", "00"]);
+    expect(readingWith(2 * HOUR - 1).groups).toEqual(["00", "01", "59", "59"]);
   });
 
-  it("reads zero through the last minute, and has not started", () => {
-    expect(readingWith(30 * SECOND)).toEqual({ started: false, groups: ["00", "00", "00"] });
+  it("reads zero through the last second, and has not started", () => {
+    expect(readingWith(500)).toEqual({ started: false, groups: ["00", "00", "00", "00"] });
   });
 
   it("has started at the night's start, at zero", () => {
-    expect(readingWith(0)).toEqual({ started: true, groups: ["00", "00", "00"] });
+    expect(readingWith(0)).toEqual({ started: true, groups: ["00", "00", "00", "00"] });
   });
 
   it("counts up once the night has started", () => {
-    expect(readingWith(-(1 * HOUR + 15 * MINUTE))).toEqual({
+    expect(readingWith(-(1 * HOUR + 15 * MINUTE + 7 * SECOND))).toEqual({
       started: true,
-      groups: ["00", "01", "15"],
+      groups: ["00", "01", "15", "07"],
     });
   });
 
-  it("rounds the time since the start down to the whole minute too", () => {
-    expect(readingWith(-(3 * HOUR + 59 * MINUTE + 59 * SECOND)).groups).toEqual(["00", "03", "59"]);
+  it("rounds the time since the start down to the whole second too", () => {
+    expect(readingWith(-(3 * HOUR + 59 * MINUTE + 59 * SECOND + 999)).groups).toEqual([
+      "00",
+      "03",
+      "59",
+      "59",
+    ]);
   });
 });
 
-describe("everyMinute", () => {
+describe("everySecond", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -100,46 +110,59 @@ describe("everyMinute", () => {
   function readingsFrom(ms: number) {
     vi.setSystemTime(new Date(start.getTime() - ms));
     const readings: string[] = [];
-    const stop = everyMinute(start, () => {
+    const stop = everySecond(start, () => {
       const { started, groups } = clockReading(start, new Date());
       readings.push(`${started ? "T+" : "T-"} ${groups.join(" ")}`);
     });
     return { readings, stop };
   }
 
-  it("waits for the reading to change, however far into a minute it starts", () => {
-    const { readings } = readingsFrom(2 * MINUTE + 30 * SECOND);
+  it("waits for the reading to change, however far into a second it starts", () => {
+    const { readings } = readingsFrom(2 * SECOND + 500);
 
-    vi.advanceTimersByTime(30 * SECOND);
+    vi.advanceTimersByTime(500);
     expect(readings).toEqual([]);
 
     vi.advanceTimersByTime(1);
-    expect(readings).toEqual(["T- 00 00 01"]);
+    expect(readings).toEqual(["T- 00 00 00 01"]);
   });
 
-  it("ticks once a minute after that, each time with a new reading", () => {
-    const { readings } = readingsFrom(2 * MINUTE + 30 * SECOND);
+  it("ticks once a second after that, each time with a new reading", () => {
+    const { readings } = readingsFrom(2 * SECOND + 500);
 
-    vi.advanceTimersByTime(4 * MINUTE);
+    vi.advanceTimersByTime(4 * SECOND);
 
-    expect(readings).toEqual(["T- 00 00 01", "T- 00 00 00", "T+ 00 00 00", "T+ 00 00 01"]);
+    expect(readings).toEqual([
+      "T- 00 00 00 01",
+      "T- 00 00 00 00",
+      "T+ 00 00 00 00",
+      "T+ 00 00 00 01",
+    ]);
   });
 
-  it("ticks one millisecond in when it starts on the whole minute", () => {
-    const { readings } = readingsFrom(2 * MINUTE);
+  it("changes the minutes when the seconds pass zero", () => {
+    const { readings } = readingsFrom(MINUTE + SECOND + 500);
+
+    vi.advanceTimersByTime(2 * SECOND);
+
+    expect(readings).toEqual(["T- 00 00 01 00", "T- 00 00 00 59"]);
+  });
+
+  it("ticks one millisecond in when it starts on the whole second", () => {
+    const { readings } = readingsFrom(2 * SECOND);
 
     vi.advanceTimersByTime(1);
 
-    expect(readings).toEqual(["T- 00 00 01"]);
+    expect(readings).toEqual(["T- 00 00 00 01"]);
   });
 
   it("stops when it is told to", () => {
-    const { readings, stop } = readingsFrom(2 * MINUTE + 30 * SECOND);
-    vi.advanceTimersByTime(MINUTE);
+    const { readings, stop } = readingsFrom(2 * SECOND + 500);
+    vi.advanceTimersByTime(SECOND);
 
     stop();
-    vi.advanceTimersByTime(5 * MINUTE);
+    vi.advanceTimersByTime(5 * SECOND);
 
-    expect(readings).toEqual(["T- 00 00 01"]);
+    expect(readings).toEqual(["T- 00 00 00 01"]);
   });
 });
